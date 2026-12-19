@@ -86,7 +86,7 @@ export function instrumentStore<State>(
 ) {
   const select = options.select ?? ((state: State) => state);
   const project = (state: State) =>
-    redactPaths(select(state), options.redactPaths ?? []);
+    redactPaths(sanitizeTraceData(select(state)), options.redactPaths ?? []);
   let previous = project(store.getState());
   let stopped = false;
   const unsubscribe = store.subscribe(() => {

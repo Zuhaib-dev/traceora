@@ -22,6 +22,15 @@ function getTransform() {
 }
 
 describe("traceoraPlugin transform", () => {
+  it("only instruments development and avoids double injection", async () => {
+    expect(traceoraPlugin().apply).toBe("serve");
+    const transform = getTransform();
+    const result = await transform(
+      "export function Page({name}:{name:string}){return <h1>{name}</h1>}",
+      "src/page.tsx",
+    );
+    expect(await transform(result!.code, "src/page.tsx")).toBeNull();
+  });
   it("instruments named function declarations", async () => {
     const result = await getTransform()(
       "export function MyComponent() { return <div /> }",
@@ -130,50 +139,69 @@ describe("traceoraPlugin editor middleware", () => {
     expect(next).toHaveBeenCalledOnce();
   });
 
-  it("launches the editor for a source file inside the project", () => {
-    vi.stubEnv("TRACEORA_EDITOR", "");
-    const plugin = traceoraPlugin() as any;
-    let middleware: (
-      request: any,
-      response: any,
-      next: () => void,
-    ) => void = () => {};
-    plugin.configureServer({
-      config: { root: projectRoot },
-      middlewares: {
-        use: (handler: typeof middleware) => {
-          middleware = handler;
+  it.each([false, true])(
+    "launches the editor for a project file with source map %s",
+    (mapped) => {
+      vi.stubEnv("TRACEORA_EDITOR", "");
+      const plugin = traceoraPlugin({ editor: "code" }) as any;
+      let middleware: (
+        request: any,
+        response: any,
+        next: () => void,
+      ) => void = () => {};
+      plugin.configureServer({
+        moduleGraph: mapped
+          ? {
+              getModuleById: () => ({
+                transformResult: {
+                  map: {
+                    version: 3,
+                    sources: ["index.ts"],
+                    names: [],
+                    mappings: ";;AAAA",
+                  },
+                },
+              }),
+            }
+          : undefined,
+        config: { root: projectRoot },
+        middlewares: {
+          use: (handler: typeof middleware) => {
+            middleware = handler;
+          },
         },
-      },
-    });
-    const response = { writeHead: vi.fn(), end: vi.fn() };
-    const child = {
-      once: vi.fn(function (this: any, event: string, callback: () => void) {
-        if (event === "spawn") callback();
-        return this;
-      }),
-      unref: vi.fn(),
-    };
-    spawnMock.mockReturnValue(child);
+      });
+      const response = { writeHead: vi.fn(), end: vi.fn() };
+      const child = {
+        once: vi.fn(function (this: any, event: string, callback: () => void) {
+          if (event === "spawn") callback();
+          return this;
+        }),
+        unref: vi.fn(),
+      };
+      spawnMock.mockReturnValue(child);
 
-    middleware(
-      { method: "GET", url: "/__open-in-editor?file=src%2Findex.ts%3A3%3A1" },
-      response,
-      vi.fn(),
-    );
+      middleware(
+        { method: "GET", url: "/__open-in-editor?file=src%2Findex.ts%3A3%3A1" },
+        response,
+        vi.fn(),
+      );
 
-    expect(spawnMock).toHaveBeenCalledWith(
-      "code",
-      ["--goto", `${projectRoot}/src/index.ts:3:1`],
-      {
-        detached: true,
-        stdio: "ignore",
-      },
-    );
-    expect(child.unref).toHaveBeenCalledOnce();
-    expect(response.writeHead).toHaveBeenCalledWith(200, {
-      "content-type": "application/json",
-    });
-    expect(response.end).toHaveBeenCalledWith(JSON.stringify({ opened: true }));
-  });
+      expect(spawnMock).toHaveBeenCalledWith(
+        "code",
+        ["--goto", `${projectRoot}/src/index.ts:${mapped ? 1 : 3}:1`],
+        {
+          detached: true,
+          stdio: "ignore",
+        },
+      );
+      expect(child.unref).toHaveBeenCalledOnce();
+      expect(response.writeHead).toHaveBeenCalledWith(200, {
+        "content-type": "application/json",
+      });
+      expect(response.end).toHaveBeenCalledWith(
+        JSON.stringify({ opened: true }),
+      );
+    },
+  );
 });

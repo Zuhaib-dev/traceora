@@ -1,20 +1,28 @@
 import { EventEmitter } from "./EventEmitter";
 import ErrorStackParser from "error-stack-parser";
 
+export function parseErrorFrames(error: Error) {
+  try {
+    return ErrorStackParser.parse(error).map(
+      ({ fileName, lineNumber, columnNumber, functionName }) => ({
+        fileName: fileName?.split(/[?#]/)[0],
+        lineNumber,
+        columnNumber,
+        functionName,
+      }),
+    );
+  } catch {
+    return [];
+  }
+}
+
 export function setupErrorInstrumentation(emitter: EventEmitter) {
   if (typeof window === "undefined") return;
 
   // Catch unhandled runtime errors
   const onError = (event: ErrorEvent) => {
-    let frames: any[] = [];
-    if (event.error) {
-      try {
-        frames = ErrorStackParser.parse(event.error);
-      } catch (e) {
-        // ignore
-      }
-    }
-
+    const error = event.error;
+    const frames = error instanceof Error ? parseErrorFrames(error) : [];
     emitter.emit({
       type: "ERROR",
       source: "window.onerror",
@@ -24,30 +32,26 @@ export function setupErrorInstrumentation(emitter: EventEmitter) {
         lineno: event.lineno,
         colno: event.colno,
         stack: event.error?.stack,
-        frames
-      }
+        frames,
+      },
     });
   };
 
   // Catch unhandled promise rejections
   const onUnhandledRejection = (event: PromiseRejectionEvent) => {
-    let frames: any[] = [];
-    if (event.reason instanceof Error) {
-      try {
-        frames = ErrorStackParser.parse(event.reason);
-      } catch (e) {
-        // ignore
-      }
-    }
-
+    const error = event.reason;
+    const frames = error instanceof Error ? parseErrorFrames(error) : [];
     emitter.emit({
       type: "ERROR",
       source: "window.unhandledrejection",
       metadata: {
-        reason: event.reason instanceof Error ? event.reason.message : String(event.reason),
+        reason:
+          event.reason instanceof Error
+            ? event.reason.message
+            : String(event.reason),
         stack: event.reason instanceof Error ? event.reason.stack : undefined,
-        frames
-      }
+        frames,
+      },
     });
   };
 

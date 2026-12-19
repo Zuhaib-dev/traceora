@@ -1,6 +1,6 @@
 <div align="center">
   <br/>
-  <img src="../../logo.svg" alt="Traceora" width="64" height="64" />
+  <img src="https://raw.githubusercontent.com/zuhaib-dev/traceora/main/logo.svg" alt="Traceora" width="64" height="64" />
   <h1>@traceora/core</h1>
   <p><strong>The framework-agnostic runtime diagnostics engine.</strong></p>
 
@@ -26,8 +26,8 @@ npm install @traceora/core
 
 | Module                              | Description                                                                                       |
 | ----------------------------------- | ------------------------------------------------------------------------------------------------- |
-| **`EventStore`**                    | In-memory ring buffer that efficiently stores the last _N_ events.                                |
-| **`EventEmitter`**                  | Pub/sub system — every event gets a UUID and a high-resolution timestamp.                         |
+| **`EventStore`**                    | Bounded in-memory buffer that efficiently stores the last _N_ events.                             |
+| **`EventEmitter`**                  | Pub/sub system — every event gets a unique ID and a millisecond timestamp.                        |
 | **Trace handles**                   | Explicitly propagate a trace ID through `trace.fetch()` for correlated requests.                  |
 | **`setupNetworkInstrumentation()`** | Wraps `window.fetch` and `XMLHttpRequest` to capture request/response data and detect duplicates. |
 | **`setupErrorInstrumentation()`**   | Hooks `window.onerror` and `unhandledrejection` for automatic error capture.                      |
@@ -66,7 +66,7 @@ const trace = emitter.startTrace("User_Login");
 await trace.fetch("/api/login", { method: "POST" });
 ```
 
-The trace handle's `fetch()` method attaches its trace ID to that request. Ordinary requests are recorded as their own traces. Request bodies and headers are omitted unless explicitly enabled in the React provider configuration.
+With network instrumentation active, trace IDs propagate to same-origin requests and origins in `allowedTracingOrigins`. Ordinary requests are recorded as their own traces. Request bodies and headers are omitted unless explicitly enabled in the React provider configuration.
 
 ## Diagnostic reports and state capture
 
@@ -79,13 +79,13 @@ import {
 
 const report = createDiagnosticReport(emitter.getAll());
 const restored = parseDiagnosticReport(JSON.stringify(report));
-const stop = instrumentStore(store, emitter, {
+const stop = instrumentStore(applicationStore, emitter, {
   name: "app-store",
   redactPaths: ["auth.token", "profile.email"],
 });
 ```
 
-Reports use the `traceora-report` version 1 JSON envelope and are re-sanitized at export/import boundaries. Store instrumentation accepts a `getState`/`subscribe` store interface, so Redux, Zustand, and custom stores can be connected without adding framework dependencies. Configure `redactPaths` for application-specific sensitive fields.
+Reports are limited to 2 MiB and 5,000 events. Review captured fields before sharing. Reports use the `traceora-report` version 1 JSON envelope and are re-sanitized at export/import boundaries. Store instrumentation accepts a `getState`/`subscribe` store interface, so Redux, Zustand, and custom stores can be connected without adding framework dependencies. Configure `redactPaths` for application-specific sensitive fields.
 
 ## Performance analysis and OpenTelemetry
 
@@ -95,11 +95,11 @@ Reports use the `traceora-report` version 1 JSON envelope and are re-sanitized a
 
 ## 🔗 Related Packages
 
-| Package                                   | Role                                                               |
-| ----------------------------------------- | ------------------------------------------------------------------ |
-| [`@traceora/react`](../react)             | React bindings & DevTools UI                                       |
-| [`@traceora/vite-plugin`](../vite-plugin) | Build-time instrumentation for supported named function components |
-| [`@traceora/next`](../next)               | Next.js App Router integration                                     |
+| Package                                                                        | Role                                                                |
+| ------------------------------------------------------------------------------ | ------------------------------------------------------------------- |
+| [`@traceora/react`](https://www.npmjs.com/package/@traceora/react)             | React bindings & DevTools UI                                        |
+| [`@traceora/vite-plugin`](https://www.npmjs.com/package/@traceora/vite-plugin) | Development instrumentation for supported named function components |
+| [`@traceora/next`](https://www.npmjs.com/package/@traceora/next)               | Next.js App Router integration                                      |
 
 ---
 

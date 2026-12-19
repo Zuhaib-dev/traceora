@@ -1,0 +1,269 @@
+import { test, expect, type Page } from "@playwright/test";
+import type { EventEmitter } from "../packages/core/src";
+import { attachTraceoraReport } from "../packages/playwright/src";
+
+declare global {
+  interface Window {
+    __traceora_emitter?: EventEmitter;
+  }
+}
+const events = (page: Page) =>
+  page.evaluate(() => window.__traceora_emitter!.getAll());
+const panel = (page: Page) => page.locator(".panel");
+async function open(page: Page) {
+  await page.goto("/");
+  await page.getByTitle("Open Traceora DevTools").click();
+  await expect(panel(page)).toBeVisible();
+}
+test("panel activity does not profile itself or generate false warnings", async ({
+  page,
+}) => {
+  await open(page);
+  const renders = async () =>
+    (await events(page)).filter((e) => e.type === "COMPONENT_RENDER").length;
+  const before = await renders();
+  for (const name of ["Errors", "React", "Network", "State", "Perf", "All"])
+    await page.getByRole("button", { name, exact: true }).click();
+  expect(await renders()).toBe(before);
+  expect(
+    (await events(page)).filter((e) => e.type === "PERFORMANCE_WARNING"),
+  ).toHaveLength(0);
+});
+test("navigation and reload preserve position, filters and bounded summaries, clear forgets them", async ({
+  page,
+}) => {
+  await open(page);
+  const grip = page.locator(".brand");
+  const rect = (await grip.boundingBox())!;
+  await page.mouse.move(rect.x + 10, rect.y + 10);
+  await page.mouse.down();
+  await page.mouse.move(rect.x - 80, rect.y - 80);
+  await page.mouse.up();
+  const pos = await panel(page).boundingBox();
+  await page.getByText("Load users", { exact: true }).first().click();
+  await expect(page.locator("output")).toHaveText("HTTP 200");
+  await page.getByRole("button", { name: "Network", exact: true }).click();
+  await page.evaluate(() =>
+    history.pushState({}, "", "/account?code=do-not-store"),
+  );
+  await expect(panel(page)).toBeVisible();
+  await page.goto("/orders");
+  await expect(
+    page.getByRole("button", { name: "Network", exact: true }),
+  ).toHaveAttribute("aria-pressed", "true");
+  await expect(
+    page.locator(".row").filter({ hasText: "Load users" }),
+  ).toBeVisible();
+  expect(await panel(page).boundingBox()).toEqual(pos);
+  expect(JSON.stringify(await events(page))).not.toMatch(
+    /do-not-store|replayConfig|SELECT \*/,
+  );
+  await page.getByTitle("Clear history").click();
+  await page.reload();
+  await expect(panel(page)).toBeVisible();
+  await expect(page.locator(".row")).toHaveCount(0);
+  await page.getByLabel("Preserve log").uncheck();
+  await page.getByRole("button", { name: "Load users", exact: true }).click();
+  await expect(page.locator("output")).toHaveText("HTTP 200");
+  await page.reload();
+  await expect(page.getByLabel("Preserve log")).not.toBeChecked();
+  await expect(page.locator(".row")).toHaveCount(0);
+  await page.getByTitle("Close Traceora").click();
+  await page.reload();
+  await expect(page.getByTitle("Open Traceora DevTools")).toBeVisible();
+});
+test("failure crosses the Express boundary and can be searched, exported and reopened", async ({
+  page,
+}, testInfo) => {
+  await open(page);
+  await page.getByRole("button", { name: "Checkout", exact: true }).click();
+  await expect(page.locator("output")).toHaveText("HTTP 400");
+  await page.getByLabel("Search events").fill("Payment Processor");
+  await expect(page.locator(".row")).toHaveCount(1);
+  await expect(page.locator(".inspector")).toContainText("Insufficient funds");
+  const trace = (await events(page)).filter((e) => e.traceId);
+  const request = trace.find(
+    (e) => e.source === "window.fetch" && e.type === "NETWORK_REQUEST",
+  )!;
+  const server = trace.find((e) => e.source === "Payment Processor")!;
+  expect(server).toMatchObject({
+    parentId: request.id,
+    traceId: request.traceId,
+    type: "ERROR",
+  });
+  expect(request.parentId).toBe(trace[0].id);
+  await expect(page.locator(".waterfall button")).toHaveCount(trace.length);
+  await page.getByTitle("Review and export").click();
+  const download = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Download JSON" }).click();
+  const file = await (await download).path();
+  await page.locator("input[type=file]").setInputFiles(file);
+  await expect(page.getByText("Report", { exact: true })).toBeVisible();
+  await expect(
+    page.locator(".row").filter({ hasText: "HTTP 400" }),
+  ).toBeVisible();
+  await expect(page.getByText("Mock", { exact: true })).toHaveCount(0);
+  await page.getByText("Go live").click();
+  expect(
+    await attachTraceoraReport(page, testInfo, { onlyOnFailure: false }),
+  ).toBe(true);
+});
+test("crash leaves the inspector and editor bridge available", async ({
+  page,
+}) => {
+  await open(page);
+  await page.getByText("Crash React").click();
+  await expect(page.getByText("Component crashed")).toBeVisible();
+  await page.getByRole("button", { name: "Errors", exact: true }).click();
+  await page
+    .locator(".row")
+    .filter({ hasText: "Checkout summary" })
+    .first()
+    .click();
+  const editor = page.getByRole("button", { name: "Open in editor" });
+  await expect(editor).toBeVisible();
+  await page.route("**/__open-in-editor?*", (r) =>
+    r.fulfill({ json: { opened: true } }),
+  );
+  const req = page.waitForRequest("**/__open-in-editor?*");
+  await page.getByLabel("Preferred editor").selectOption("cursor");
+  await editor.click();
+  expect(new URL((await req).url()).searchParams.get("editor")).toBe("cursor");
+  expect(new URL((await req).url()).searchParams.get("file")).toMatch(
+    /src\/App.tsx:\d+:\d+$/,
+  );
+  await page.getByRole("button", { name: "Try again" }).click();
+  await expect(page.getByText("Order summary")).toBeVisible();
+});
+test("mock, remove, replay with confirmation and pause", async ({ page }) => {
+  await open(page);
+  const load = page.getByRole("button", { name: "Load users", exact: true });
+  await load.click();
+  await expect(page.locator("output")).toHaveText("HTTP 200");
+  await page.locator(".row").filter({ hasText: "HTTP 200" }).first().click();
+  await page.getByText("Mock", { exact: true }).click();
+  await page.getByLabel("HTTP status").fill("503");
+  await page.getByText("Apply mock").click();
+  await load.click();
+  await expect(page.locator("output")).toHaveText("HTTP 503");
+  await page.getByText("Remove mock").click();
+  page.once("dialog", (d) => d.accept());
+  await page.getByText("Replay", { exact: true }).click();
+  await expect(
+    page.getByRole("status").filter({ hasText: "Replay returned HTTP 200" }),
+  ).toBeVisible();
+  await page.getByTitle("Pause timeline").click();
+  await page.getByText("Console warn", { exact: true }).click();
+  await expect(
+    page.locator(".row").filter({ hasText: "Cart inventory" }),
+  ).toHaveCount(0);
+  await page.getByTitle("Resume timeline").click();
+  await expect(
+    page.locator(".row").filter({ hasText: "Cart inventory" }),
+  ).toHaveCount(1);
+});
+test("production bundle mounts with one React and no diagnostics", async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await page.goto("http://127.0.0.1:4198/");
+  await page.getByText("Add item").click();
+  await expect(page.getByText(/Quantity.*2/)).toBeVisible();
+  await expect(page.locator("[data-traceora]")).toHaveCount(0);
+  expect(await page.evaluate(() => !!window.__traceora_emitter)).toBe(false);
+  expect(errors).toEqual([]);
+});
+test("panel fits mobile and desktop", async ({ page }, testInfo) => {
+  await open(page);
+  await page.getByText("Load users", { exact: true }).first().click();
+  await expect(page.locator("output")).toHaveText("HTTP 200");
+  await page.locator(".row").filter({ hasText: "HTTP 200" }).first().click();
+  for (const width of [1360, 768, 414, 375, 320]) {
+    await page.setViewportSize({ width, height: 740 });
+    await expect
+      .poll(async () => (await panel(page).boundingBox())!.width)
+      .toBeLessThanOrEqual(width - 16);
+    await expect(page.locator(".inspector")).toBeVisible();
+    expect(
+      await panel(page).evaluate((el) => el.scrollWidth <= el.clientWidth),
+    ).toBe(true);
+    await page.screenshot({
+      path: testInfo.outputPath("panel-" + width + ".png"),
+    });
+  }
+  await page.getByTitle("Back to events").click();
+  await expect(page.locator(".list")).toBeVisible();
+});
+
+test("XHR reuse removes finished listeners and omits query parameters", async ({
+  page,
+}) => {
+  await open(page);
+  await page.evaluate(async () => {
+    const xhr = new XMLHttpRequest();
+    for (const url of [
+      "/api/users?code=hidden",
+      "/api/users?code=hidden-again",
+    ]) {
+      await new Promise<void>((resolve, reject) => {
+        xhr.open("GET", url);
+        xhr.onload = () => resolve();
+        xhr.onerror = reject;
+        xhr.send();
+      });
+    }
+  });
+  const data = await events(page);
+  expect(data.filter((e) => e.type === "NETWORK_RESPONSE")).toHaveLength(2);
+  expect(data.filter((e) => e.type === "DATABASE_QUERY")).toHaveLength(2);
+  const requests = data.filter((e) => e.type === "NETWORK_REQUEST");
+  expect(requests).toHaveLength(2);
+  for (const request of requests) {
+    const children = data.filter((e) => e.parentId === request.id);
+    expect(children.map((e) => e.type)).toEqual([
+      "DATABASE_QUERY",
+      "NETWORK_RESPONSE",
+    ]);
+    expect(children[1].metadata?.status).toBe(200);
+  }
+  expect(JSON.stringify(data)).not.toContain("hidden");
+});
+test("unavailable session storage leaves the live panel functional", async ({
+  page,
+}) => {
+  await page.addInitScript(() =>
+    Object.defineProperty(window, "sessionStorage", {
+      get() {
+        throw Error("Storage unavailable");
+      },
+    }),
+  );
+  await open(page);
+  await page.getByText("Add item").click();
+  await page.getByRole("button", { name: "State", exact: true }).click();
+  await expect(page.locator(".row").filter({ hasText: "Cart" })).toHaveCount(1);
+});
+test("production does not load the panel or propagate a trace ID", async ({
+  page,
+}) => {
+  const chunks: string[] = [];
+  page.on("request", (request) => chunks.push(request.url()));
+  await page.goto("http://127.0.0.1:4198/");
+  const request = page.waitForRequest("**/api/users");
+  await page.getByText("Load users").click();
+  expect((await request).headers()["x-traceora-traceid"]).toBeUndefined();
+  expect(chunks.some((url) => url.includes("/Panel-"))).toBe(false);
+});
+test("legacy panel registration survives route unmounts and renders only once", async ({
+  page,
+}) => {
+  await page.goto("/legacy");
+  await page.getByTitle("Open Traceora DevTools").click();
+  await page.getByText("Crash React").click();
+  await expect(page.getByText("Component crashed")).toBeVisible();
+  await expect(panel(page)).toHaveCount(1);
+  await expect(panel(page)).toBeVisible();
+  await page.getByText("Try again").click();
+  await expect(panel(page)).toHaveCount(1);
+});

@@ -1,7 +1,7 @@
 {
   "name": "@traceora/core",
-  "version": "0.5.0",
-  "description": "Core event engine and runtime intelligence for Traceora",
+  "version": "0.5.1",
+  "description": "Local-first JavaScript diagnostics for fetch, XHR, state changes, errors, Web Vitals and OpenTelemetry span conversion.",
   "author": {
     "name": "Zuhaib Rashid",
     "url": "https://zuhaibrashid.com",
@@ -9,7 +9,7 @@
   },
   "repository": {
     "type": "git",
-    "url": "https://github.com/zuhaib-dev/traceora.git",
+    "url": "git+https://github.com/zuhaib-dev/traceora.git",
     "directory": "packages/core"
   },
   "main": "./dist/index.js",
@@ -48,18 +48,22 @@
   "license": "MIT",
   "keywords": [
     "traceora",
-    "react",
-    "vite",
-    "telemetry",
-    "tracing",
+    "debugging",
     "devtools",
-    "observability",
-    "performance",
-    "monitoring",
-    "error-tracking"
+    "tracing",
+    "javascript",
+    "typescript",
+    "browser",
+    "fetch",
+    "xhr",
+    "web-vitals",
+    "opentelemetry",
+    "state-management",
+    "diagnostics"
   ],
   "bugs": {
     "url": "https://github.com/zuhaib-dev/traceora/issues"
   },
-  "homepage": "https://traceora-web.vercel.app/"
+  "homepage": "https://traceora-web.vercel.app/",
+  "sideEffects": false
 }

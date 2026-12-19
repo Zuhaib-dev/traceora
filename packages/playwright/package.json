@@ -1,7 +1,7 @@
 {
   "name": "@traceora/playwright",
-  "version": "0.5.0",
-  "description": "Playwright test attachments for Traceora diagnostic reports",
+  "version": "0.5.1",
+  "description": "Attach sanitized browser diagnostics and backend trace events to Playwright test reports for debugging CI failures.",
   "author": {
     "name": "Zuhaib Rashid",
     "url": "https://zuhaibrashid.com",
@@ -9,7 +9,7 @@
   },
   "repository": {
     "type": "git",
-    "url": "https://github.com/zuhaib-dev/traceora.git",
+    "url": "git+https://github.com/zuhaib-dev/traceora.git",
     "directory": "packages/playwright"
   },
   "main": "./dist/index.js",
@@ -40,19 +40,20 @@
   "license": "MIT",
   "keywords": [
     "traceora",
-    "playwright",
-    "testing",
-    "e2e",
-    "browser-testing",
-    "test-reports",
-    "diagnostics",
+    "debugging",
+    "devtools",
     "tracing",
-    "telemetry",
-    "observability",
-    "ci"
+    "playwright",
+    "e2e",
+    "testing",
+    "browser-testing",
+    "ci",
+    "test-reports",
+    "flaky-tests"
   ],
   "bugs": {
     "url": "https://github.com/zuhaib-dev/traceora/issues"
   },
-  "homepage": "https://traceora-web.vercel.app/"
+  "homepage": "https://traceora-web.vercel.app/",
+  "sideEffects": false
 }

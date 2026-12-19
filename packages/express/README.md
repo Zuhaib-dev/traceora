@@ -1,6 +1,6 @@
 <div align="center">
   <br/>
-  <img src="../../logo.svg" alt="Traceora" width="64" height="64" />
+  <img src="https://raw.githubusercontent.com/zuhaib-dev/traceora/main/logo.svg" alt="Traceora" width="64" height="64" />
   <h1>@traceora/express</h1>
   <p><strong>Trace correlation and backend event capture for Express.js.</strong></p>
 
@@ -17,7 +17,7 @@
 ## 📥 Installation
 
 ```bash
-npm install @traceora/express
+npm install @traceora/express express cors
 ```
 
 ---
@@ -30,12 +30,17 @@ Two steps: add CORS headers, add the middleware.
 import express from "express";
 import cors from "cors";
 import { traceora } from "@traceora/express";
-import { emitTraceEvent } from "@traceora/node";
+import { emitTraceEvent } from "@traceora/express";
 
 const app = express();
 
 // 1. MUST expose the custom header so the browser can read it
-app.use(cors({ exposedHeaders: ["X-Traceora-Events"] }));
+app.use(
+  cors({
+    origin: "http://localhost:5173",
+    exposedHeaders: ["X-Traceora-Events"],
+  }),
+);
 
 // 2. Add Traceora middleware BEFORE your routes
 app.use(traceora());
@@ -97,7 +102,7 @@ No manual `emitTraceEvent()` needed for database operations:
 
 ```ts
 import { PrismaClient } from "@prisma/client";
-import { traceoraPrismaExtension } from "@traceora/node";
+import { traceoraPrismaExtension } from "@traceora/express";
 
 const prisma = new PrismaClient().$extends(traceoraPrismaExtension());
 ```
@@ -109,7 +114,7 @@ const prisma = new PrismaClient().$extends(traceoraPrismaExtension());
 
 ```ts
 import mongoose from "mongoose";
-import { traceoraMongoosePlugin } from "@traceora/node";
+import { traceoraMongoosePlugin } from "@traceora/express";
 
 mongoose.plugin(traceoraMongoosePlugin);
 ```
@@ -120,7 +125,11 @@ mongoose.plugin(traceoraMongoosePlugin);
 
 ## 📖 API Reference
 
-### `traceora()`
+### `traceora(options?)`
+
+Tracing defaults to `NODE_ENV=development`. Set this when starting Express locally. With a separate frontend origin, set `allowedTracingOrigins` on the React provider and restrict CORS to that origin. The server also accepts `{ enabled: true, allowedOrigins: ["http://localhost:5173"] }` for a trusted local environment. Origin filtering checks supplied Origin headers only. Keep this middleware off public servers.
+
+Events must be emitted before headers are committed, including for streaming responses. The response carries up to 6,000 ASCII bytes of recent events. Large events can be omitted.
 
 Returns the Express middleware function. Must be used **after** `cors()` and **before** your routes.
 
@@ -136,11 +145,11 @@ Pushes an event into the current request's trace context. If called outside an a
 
 ## 🔗 Related Packages
 
-| Package                       | Role                                             |
-| ----------------------------- | ------------------------------------------------ |
-| [`@traceora/node`](../node)   | Shared backend primitives (used by this package) |
-| [`@traceora/react`](../react) | Frontend counterpart that sends the Trace ID     |
-| [`@traceora/core`](../core)   | The underlying event engine                      |
+| Package                                                            | Role                                             |
+| ------------------------------------------------------------------ | ------------------------------------------------ |
+| [`@traceora/node`](https://www.npmjs.com/package/@traceora/node)   | Shared backend primitives (used by this package) |
+| [`@traceora/react`](https://www.npmjs.com/package/@traceora/react) | Frontend counterpart that sends the Trace ID     |
+| [`@traceora/core`](https://www.npmjs.com/package/@traceora/core)   | The underlying event engine                      |
 
 ---
 

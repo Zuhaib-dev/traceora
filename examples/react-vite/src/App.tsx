@@ -1,147 +1,121 @@
-import { useState } from 'react'
-import { useTrace, TraceoraDevtools } from '@traceora/react'
-import { traceoraZustand } from '@traceora/core'
-import { create } from 'zustand'
-import './App.css'
+import { useState } from "react";
+import { useTrace } from "@traceora/react";
+import { traceoraZustand } from "@traceora/core";
+import { create } from "zustand";
+import "./App.css";
 
-interface BearState {
-  bears: number
-  increase: (by: number) => void
+interface Store {
+  quantity: number;
+  add: () => void;
 }
-
-// Ensure Zustand uses our middleware
-const useBearStore = create<BearState>()(
-  traceoraZustand(undefined, "BearStore")((set: any) => ({
-    bears: 0,
-    increase: (by: number) => set((state: BearState) => ({ bears: state.bears + by })),
-  }))
-)
+const useCart = create<Store>()(
+  traceoraZustand(
+    undefined,
+    "Cart",
+  )((set: (value: (s: Store) => Partial<Store>) => void) => ({
+    quantity: 1,
+    add: () => set((s) => ({ quantity: s.quantity + 1 })),
+  })),
+);
 
 function App() {
-  // Get access to the trace starter
   const startTrace = useTrace();
-  
-  const [count, setCount] = useState(0)
-  const bears = useBearStore((state) => state.bears)
-  const increase = useBearStore((state) => state.increase)
-
+  const [crash, setCrash] = useState(false);
+  const [status, setStatus] = useState("Ready");
+  const [count, setCount] = useState(0);
+  const { quantity, add } = useCart();
+  if (crash) throw new Error("Checkout summary could not render");
+  async function run(name: string, path: string, data?: object) {
+    const trace = startTrace(name);
+    setStatus("Pending");
+    try {
+      const res = await trace.fetch(
+        path,
+        data
+          ? {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify(data),
+            }
+          : undefined,
+      );
+      const next = "HTTP " + res.status;
+      trace.emit({
+        type: "STATE_CHANGE",
+        source: "Request status",
+        metadata: {
+          prevState: { status: "Pending" },
+          nextState: { status: next },
+        },
+      });
+      setStatus(next);
+    } catch {
+      setStatus("Offline");
+    }
+  }
   return (
-    <div style={{ padding: '2rem', textAlign: 'center', fontFamily: 'sans-serif' }}>
-      <h1>Traceora Playground</h1>
-      <p>Check your browser console or the Traceora devtools (coming soon) to see events!</p>
-      
-      <div style={{ margin: '2rem 0' }}>
-        <button
-          style={{ padding: '10px 20px', fontSize: '1.2rem', cursor: 'pointer' }}
-          onClick={() => {
-            // Start a trace for this interaction
-            const trace = startTrace("App.CounterButton_Click", { action: "increment", currentCount: count });
-            
-            // Log a fake internal event inside this trace
-            trace.emit({ type: "STATE_CHANGE", source: "setCount", metadata: { from: count, to: (count as number) + 1 } });
-            
-            setCount((c) => (c as number) + 1);
-            
-            // Simulate a real network request grouped in the same trace!
-            // The global fetch has been instrumented by Traceora.
-            fetch("http://localhost:4000/api/users")
-              .then(res => res.json())
-              .then(data => {
-                // Log when we finally process the data
-                trace.emit({ type: "STATE_CHANGE", source: "Process Data", metadata: { data } });
-              });
-          }}
-        >
-          Count is {(count as number).toFixed(0)}
+    <main>
+      <span>Traceora / Playground</span>
+      <h1>Checkout</h1>
+      <section>
+        <h2>Order summary</h2>
+        <output>{status}</output>
+        <p>Quantity &nbsp; {quantity}</p>
+        <button onClick={add}>Add item</button>
+        <button onClick={() => run("Load users", "/api/users")}>
+          Load users
         </button>
-      </div>
-
-      <div style={{ margin: '2rem 0', display: 'flex', gap: '10px', justifyContent: 'center' }}>
         <button
-          style={{ padding: '10px 20px', fontSize: '1rem', cursor: 'pointer', background: '#e03131', color: '#fff', border: 'none', borderRadius: '4px' }}
-          onClick={() => {
-            // Trigger 10 renders instantly
-            for(let i=0; i<10; i++) setCount(c => c + 1);
-          }}
+          className="pay"
+          onClick={() =>
+            run("Checkout", "/api/checkout", { amount: quantity * 30 })
+          }
         >
-          Spam Renders
+          Checkout
         </button>
-
+      </section>
+      <section>
+        <h2>Diagnostics</h2>
         <button
-          style={{ padding: '10px 20px', fontSize: '1rem', cursor: 'pointer', background: '#1971c2', color: '#fff', border: 'none', borderRadius: '4px' }}
-          onClick={() => {
-            // Trigger a GraphQL Request
-            fetch("http://localhost:4000/graphql", { 
-              method: "POST", 
-              headers: { "Content-Type": "application/json" }, 
-              body: JSON.stringify({ 
-                operationName: "GetBears",
-                query: "query GetBears($limit: Int!) { bears(limit: $limit) { id name } }",
-                variables: { limit: 5 }
-              }) 
-            });
-          }}
+          onClick={() =>
+            run("GetBears", "/graphql", {
+              query: "query GetBears { bears { id } }",
+              operationName: "GetBears",
+            })
+          }
         >
           GraphQL API
         </button>
-
         <button
-          style={{ padding: '10px 20px', fontSize: '1rem', cursor: 'pointer', background: '#fcc419', color: '#000', border: 'none', borderRadius: '4px' }}
           onClick={() => {
-            increase(1);
+            let n = 0;
+            const timer = setInterval(() => {
+              setCount((c) => c + 1);
+              if (++n === 10) clearInterval(timer);
+            }, 40);
           }}
         >
-          Add Zustand Bear ({bears})
+          Render burst ({count})
         </button>
-
+        <button onClick={() => console.warn("Cart inventory changed")}>
+          Console warn
+        </button>
+        <button onClick={() => console.error("Cart sync failed")}>
+          Console error
+        </button>
         <button
-          style={{ padding: '10px 20px', fontSize: '1rem', cursor: 'pointer', background: '#e8590c', color: '#fff', border: 'none', borderRadius: '4px' }}
           onClick={() => {
-            // Throw an error during a click handler (caught by window.onerror)
-            throw new Error("Whoops! Unhandled click error");
+            throw new Error("Unexpected checkout failure");
           }}
         >
-          Throw Error
+          Throw error
         </button>
-
-        <button
-          style={{ padding: '10px 20px', fontSize: '1rem', cursor: 'pointer', background: '#d9480f', color: '#fff', border: 'none', borderRadius: '4px' }}
-          onClick={() => {
-            // Force a React render crash (caught by ErrorBoundary)
-            setCount("CRASH_ME" as any);
-          }}
-        >
-          Crash React
-        </button>
-
-        <button
-          style={{ padding: '10px 20px', fontSize: '1rem', cursor: 'pointer', background: '#20c997', color: '#fff', border: 'none', borderRadius: '4px' }}
-          onClick={() => {
-            console.warn("This is a warning! Traceora intercepts this.");
-          }}
-        >
-          Console Warn
-        </button>
-
-        <button
-          style={{ padding: '10px 20px', fontSize: '1rem', cursor: 'pointer', background: '#ff6b6b', color: '#fff', border: 'none', borderRadius: '4px' }}
-          onClick={() => {
-            console.error("This is a console error! Traceora intercepts this.");
-          }}
-        >
-          Console Error
-        </button>
-      </div>
-
-      <div style={{ marginTop: '2rem', padding: '1rem', background: '#f5f5f5', borderRadius: '8px' }}>
-        <h3>Instructions</h3>
-        <p>1. Check out the floating Traceora panel in the bottom right!</p>
-        <p>2. Interact with the app to see events populate in real-time.</p>
-      </div>
-
-      <TraceoraDevtools />
-    </div>
-  )
+        <button onClick={() => setCrash(true)}>Crash React</button>
+      </section>
+      <a href={location.pathname === "/" ? "/orders" : "/"}>
+        {location.pathname === "/" ? "Order history" : "Back to checkout"}
+      </a>
+    </main>
+  );
 }
-
-export default App
+export default App;

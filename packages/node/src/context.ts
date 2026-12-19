@@ -1,6 +1,26 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import { TraceEvent, sanitizeTraceData } from "@traceora/core";
 
+export interface TraceoraServerOptions {
+  enabled?: boolean;
+  allowedOrigins?: string[];
+}
+
+export function serverTraceId(
+  id: unknown,
+  origin: string | undefined,
+  options: TraceoraServerOptions,
+) {
+  if (!(options.enabled ?? process.env.NODE_ENV === "development")) return;
+  if (
+    origin &&
+    options.allowedOrigins &&
+    !options.allowedOrigins.includes(origin)
+  )
+    return;
+  if (typeof id === "string" && /^[A-Za-z0-9_-]{1,128}$/.test(id)) return id;
+}
+
 export interface TraceoraContext {
   traceId: string;
   events: TraceEvent[];
@@ -19,14 +39,18 @@ export function getTraceoraContext(): TraceoraContext | undefined {
  * Pushes a backend event into the current request's trace.
  * If there is no active trace (e.g. out of bounds), this is a no-op.
  */
-export function emitTraceEvent(event: Omit<TraceEvent, "id" | "traceId" | "timestamp">) {
+export function emitTraceEvent(
+  event: Omit<TraceEvent, "id" | "traceId" | "timestamp">,
+) {
   const context = getTraceoraContext();
   if (!context) return; // No active request context
 
   context.events.push({
     ...event,
     source: event.source?.slice(0, 256),
-    metadata: event.metadata ? sanitizeTraceData(event.metadata) as Record<string, unknown> : undefined,
+    metadata: event.metadata
+      ? (sanitizeTraceData(event.metadata) as Record<string, unknown>)
+      : undefined,
     id: crypto.randomUUID(),
     traceId: context.traceId,
     timestamp: Date.now(),
@@ -35,12 +59,18 @@ export function emitTraceEvent(event: Omit<TraceEvent, "id" | "traceId" | "times
 }
 
 export function serializeTraceEvents(events: TraceEvent[], maxBytes = 6000) {
-  const included: TraceEvent[] = [];
-  for (const event of events.slice(-100)) {
-    const sanitized = sanitizeTraceData(event) as TraceEvent;
-    const candidate = JSON.stringify([...included, sanitized]);
-    if (Buffer.byteLength(candidate, "utf8") > maxBytes) break;
-    included.push(sanitized);
+  // Headers must be ASCII even when an event includes non-Latin text.
+  const included: string[] = [];
+  let size = 2;
+  for (const event of events.slice(-100).reverse()) {
+    const json = JSON.stringify(sanitizeTraceData(event)).replace(
+      /[^\x20-\x7e]/g,
+      (char) => "\\u" + char.charCodeAt(0).toString(16).padStart(4, "0"),
+    );
+    const cost = json.length + (included.length ? 1 : 0);
+    if (size + cost > maxBytes) continue;
+    included.push(json);
+    size += cost;
   }
-  return JSON.stringify(included);
+  return "[" + included.reverse().join(",") + "]";
 }

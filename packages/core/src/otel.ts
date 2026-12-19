@@ -67,12 +67,12 @@ function attribute(
 export function toOpenTelemetrySpans(
   events: TraceEvent[],
 ): OpenTelemetrySpanData[] {
-  return events.map((event, index) => {
+  return events.map((event) => {
     const traceId = hexHash(event.traceId ?? event.id, 32);
     const spanId = hexHash(event.id, 16);
     const duration = Math.max(
       0,
-      Number(event.duration ?? event.metadata?.durationMs ?? 0),
+      Number(event.duration ?? event.metadata?.durationMs ?? 0) || 0,
     );
     const attributes = [attribute("traceora.event.type", event.type)];
     if (event.source)
@@ -81,27 +81,31 @@ export function toOpenTelemetrySpans(
       for (const [key, value] of Object.entries(
         sanitizeTraceData(event.metadata) as Record<string, unknown>,
       ))
-        attributes.push(attribute(`traceora.${key}`, value));
+        if (value !== undefined)
+          attributes.push(attribute(`traceora.${key}`, value));
     return {
       traceId,
       spanId,
-      ...(event.parentId
+      ...(event.traceId && event.parentId
         ? { parentSpanId: hexHash(event.parentId, 16) }
-        : index > 0 && events[index - 1].traceId === event.traceId
-          ? { parentSpanId: hexHash(events[index - 1].id, 16) }
-          : {}),
+        : {}),
       name: `${event.type}${event.source ? ` ${event.source}` : ""}`.slice(
         0,
         256,
       ),
       kind: 1 as const,
-      startTimeUnixNano: String(Math.round(event.timestamp * 1_000_000)),
-      endTimeUnixNano: String(
-        Math.round((event.timestamp + duration) * 1_000_000),
+      startTimeUnixNano: String(
+        Math.round((event.timestamp - duration) * 1_000_000),
       ),
+      endTimeUnixNano: String(Math.round(event.timestamp * 1_000_000)),
       attributes,
       status: {
-        code: event.type.includes("ERROR") ? (2 as const) : (1 as const),
+        code:
+          event.type.includes("ERROR") ||
+          event.metadata?.ok === false ||
+          event.metadata?.status === "error"
+            ? (2 as const)
+            : (1 as const),
       },
     };
   });
@@ -134,7 +138,7 @@ export function fromOpenTelemetrySpans(
     return {
       id: span.spanId,
       type: eventType as TraceEvent["type"],
-      timestamp,
+      timestamp: end,
       duration: Math.max(0, end - timestamp),
       traceId: span.traceId,
       ...(span.parentSpanId ? { parentId: span.parentSpanId } : {}),
@@ -162,27 +166,37 @@ export function attachOpenTelemetryExporter(
 ) {
   const batchSize = Math.max(1, Math.min(500, options.batchSize ?? 50));
   let batch: TraceEvent[] = [];
-  let closed = false;
+  const pending = new Set<Promise<void>>();
   const flush = async () => {
-    if (closed || batch.length === 0) return;
+    if (batch.length === 0) return;
     const current = batch;
     batch = [];
     try {
       await exportSpans(toOpenTelemetrySpans(current));
     } catch (error) {
-      options.onError?.(error);
+      try {
+        options.onError?.(error);
+      } catch {
+        /* Keep export errors isolated. */
+      }
     }
   };
   const unsubscribe = emitter.subscribe((event) => {
+    if (event.id === "__traceora_clear__") return;
     batch.push(event);
-    if (batch.length >= batchSize) void flush();
+    if (batch.length >= batchSize) {
+      const task = flush();
+      pending.add(task);
+      void task.finally(() => pending.delete(task));
+    }
   });
   return {
-    flush,
+    flush: async () => {
+      await Promise.all([...pending, flush()]);
+    },
     dispose: async () => {
-      await flush();
-      closed = true;
       unsubscribe();
+      await Promise.all([...pending, flush()]);
     },
   };
 }

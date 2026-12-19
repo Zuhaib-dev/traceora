@@ -1,4 +1,4 @@
-import { sanitizeTraceData, TraceEvent } from "./types";
+import { isTraceEvent, sanitizeTraceData, TraceEvent } from "./types";
 
 export interface TraceoraDiagnosticReport {
   format: "traceora-report";
@@ -14,103 +14,78 @@ export interface DiagnosticReportOptions {
   maxEvents?: number;
 }
 
-const DEFAULT_REDACT_KEYS = [
-  "authorization",
-  "cookie",
-  "token",
-  "secret",
-  "password",
-  "credential",
-  "api[-_]?key",
-  "email",
-  "phone",
-  "ssn",
-];
+export const MAX_REPORT_BYTES = 2 * 1024 * 1024;
+const bytes = (value: string) => new TextEncoder().encode(value).length;
 
-function redact(value: unknown, keys: string[], depth = 0): unknown {
-  if (depth > 8) return "[Truncated]";
-  if (Array.isArray(value))
-    return value.slice(0, 500).map((item) => redact(item, keys, depth + 1));
-  if (value && typeof value === "object") {
-    const result: Record<string, unknown> = {};
-    for (const [key, item] of Object.entries(value).slice(0, 500)) {
-      result[key] = keys.some((pattern) => new RegExp(pattern, "i").test(key))
-        ? "[REDACTED]"
-        : redact(item, keys, depth + 1);
-    }
-    return result;
-  }
-  return sanitizeTraceData(value, depth);
-}
-
-/** Build a portable, JSON-safe report. Data is re-sanitized at export time. */
 export function createDiagnosticReport(
   events: TraceEvent[],
   options: DiagnosticReportOptions = {},
 ): TraceoraDiagnosticReport {
-  const maxEvents = Math.max(1, Math.min(5000, options.maxEvents ?? 1000));
-  const redactKeys = [...DEFAULT_REDACT_KEYS, ...(options.redactKeys ?? [])];
-  const safeEvents = events
-    .slice(-maxEvents)
-    .map((event) => redact(event, redactKeys) as TraceEvent);
+  const limit = Number.isFinite(options.maxEvents)
+    ? Math.max(1, Math.min(5000, Math.floor(options.maxEvents!)))
+    : 1000;
+  const safe: TraceEvent[] = [];
+  let size = 256;
+  for (let i = events.length - 1; i >= 0 && safe.length < limit; i--) {
+    const event = sanitizeTraceData(events[i]) as TraceEvent;
+    if (options.redactKeys?.length && event?.metadata) {
+      event.metadata = sanitizeTraceData(
+        event.metadata,
+        0,
+        options.redactKeys,
+      ) as TraceEvent["metadata"];
+    }
+    if (!isTraceEvent(event)) continue;
+    size += bytes(JSON.stringify(event)) + 1;
+    if (size > MAX_REPORT_BYTES) break;
+    safe.push(event);
+  }
   return {
     format: "traceora-report",
     version: 1,
     createdAt: new Date().toISOString(),
-    eventCount: safeEvents.length,
-    events: safeEvents,
+    eventCount: safe.length,
+    events: safe.reverse(),
   };
 }
 
-/** Parse and validate a report from disk before displaying or importing it. */
 export function parseDiagnosticReport(
-  input: string | unknown,
+  input: unknown,
 ): TraceoraDiagnosticReport {
-  let value: unknown = input;
+  let value = input;
   if (typeof input === "string") {
+    if (input.length > MAX_REPORT_BYTES || bytes(input) > MAX_REPORT_BYTES)
+      throw new Error("Report exceeds 2 MiB");
     try {
       value = JSON.parse(input);
     } catch {
       throw new Error("Invalid Traceora report: malformed JSON");
     }
   }
-  if (!value || typeof value !== "object")
-    throw new Error("Invalid Traceora report: expected an object");
-  const report = value as Partial<TraceoraDiagnosticReport>;
+  const report = value as Partial<TraceoraDiagnosticReport> | null;
   if (
-    report.format !== "traceora-report" ||
+    report?.format !== "traceora-report" ||
     report.version !== 1 ||
     !Array.isArray(report.events)
-  ) {
+  )
     throw new Error("Unsupported Traceora report format or version");
+  const ids = new Set<string>();
+  if (report.events.length > 5000)
+    throw new Error("Report exceeds 5,000 events");
+  for (const event of report.events) {
+    if (!isTraceEvent(event) || ids.has(event.id))
+      throw new Error("Invalid or duplicate event in report");
+    ids.add(event.id);
   }
+  const parsed = createDiagnosticReport(report.events, { maxEvents: 5000 });
+  if (parsed.eventCount !== report.events.length)
+    throw new Error("Report exceeds size limit");
   if (
-    report.events.length > 5000 ||
-    report.events.some(
-      (event) =>
-        !event ||
-        typeof event !== "object" ||
-        typeof event.id !== "string" ||
-        typeof event.type !== "string" ||
-        typeof event.timestamp !== "number",
-    )
-  ) {
-    throw new Error(
-      "Invalid Traceora report: events are malformed or exceed the 5,000 event limit",
-    );
-  }
-  return {
-    format: "traceora-report",
-    version: 1,
-    createdAt:
-      typeof report.createdAt === "string"
-        ? report.createdAt
-        : new Date(0).toISOString(),
-    eventCount: report.events.length,
-    events: report.events.map(
-      (event) => redact(event, DEFAULT_REDACT_KEYS) as TraceEvent,
-    ),
-  };
+    typeof report.createdAt === "string" &&
+    Number.isFinite(Date.parse(report.createdAt))
+  )
+    parsed.createdAt = new Date(report.createdAt).toISOString();
+  return parsed;
 }
 
 /** Suggest likely bottlenecks using transparent thresholds and evidence. */
@@ -151,17 +126,21 @@ export function analyzeTracePerformance(events: TraceEvent[]) {
   }
   const renderGroups = new Map<string, TraceEvent[]>();
   for (const event of events)
-    if (event.type === "COMPONENT_RENDER" && event.source)
-      renderGroups.set(event.source, [
-        ...(renderGroups.get(event.source) ?? []),
-        event,
-      ]);
+    if (event.type === "COMPONENT_RENDER" && event.source) {
+      const group = renderGroups.get(event.source) ?? [];
+      group.push(event);
+      renderGroups.set(event.source, group);
+    }
   for (const [source, renders] of renderGroups)
-    if (renders.length >= 10)
+    if (
+      renders.some(
+        (e, i) => i >= 9 && e.timestamp - renders[i - 9].timestamp < 1000,
+      )
+    )
       findings.push({
         severity: "info",
         title: "Frequent component renders",
-        detail: `${source} rendered ${renders.length} times in the captured window. Inspect its state and props updates.`,
+        detail: `${source} rendered ${renders.length} times, including 10 commits within a second. Inspect its state and props updates.`,
         eventIds: renders.map((event) => event.id),
       });
   return findings;

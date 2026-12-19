@@ -1,7 +1,7 @@
 {
   "name": "@traceora/react",
-  "version": "0.5.0",
-  "description": "React instrumentation for Traceora",
+  "version": "0.5.1",
+  "description": "React DevTools overlay for debugging renders, state changes, network requests and errors in a persistent local trace timeline.",
   "author": {
     "name": "Zuhaib Rashid",
     "url": "https://zuhaibrashid.com",
@@ -9,7 +9,7 @@
   },
   "repository": {
     "type": "git",
-    "url": "https://github.com/zuhaib-dev/traceora.git",
+    "url": "git+https://github.com/zuhaib-dev/traceora.git",
     "directory": "packages/react"
   },
   "main": "./dist/index.js",
@@ -37,7 +37,8 @@
     "clean": "rm -rf dist"
   },
   "dependencies": {
-    "@traceora/core": "workspace:*"
+    "@traceora/core": "workspace:*",
+    "lucide-react": "^1.48.0"
   },
   "peerDependencies": {
     "react": "^18.0.0 || ^19.0.0",
@@ -55,18 +56,21 @@
   "license": "MIT",
   "keywords": [
     "traceora",
-    "react",
-    "vite",
-    "telemetry",
-    "tracing",
+    "debugging",
     "devtools",
-    "observability",
+    "tracing",
+    "react",
+    "react-devtools",
+    "react-profiler",
+    "hooks",
     "performance",
-    "monitoring",
-    "error-tracking"
+    "network-inspector",
+    "error-boundary",
+    "state-management"
   ],
   "bugs": {
     "url": "https://github.com/zuhaib-dev/traceora/issues"
   },
-  "homepage": "https://traceora-web.vercel.app/"
+  "homepage": "https://traceora-web.vercel.app/",
+  "sideEffects": false
 }

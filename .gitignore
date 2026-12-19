@@ -6,3 +6,5 @@ coverage
 .env
 .turbo
 .agents
+/test-results/
+/playwright-report/

@@ -1,11 +1,11 @@
 import { useEffect, useLayoutEffect, useRef } from "react";
-import { useTraceora } from "./TraceoraProvider";
+import { useOptionalEmitter, useTraceora } from "./TraceoraProvider";
 
 /**
  * Automatically tracks the lifecycle (Mount, Render, Unmount) and render duration of a React component.
  */
 export function useComponentTrace(componentName: string) {
-  const emitter = useTraceora();
+  const emitter = useOptionalEmitter();
   const renderCount = useRef(0);
   const isFirstRender = useRef(true);
 
@@ -13,6 +13,7 @@ export function useComponentTrace(componentName: string) {
   const renderStartTime = performance.now();
 
   useLayoutEffect(() => {
+    if (!emitter?.enabled) return;
     // Capture end time right after React mutates the DOM
     const renderDuration = performance.now() - renderStartTime;
     const durationMs = Math.round(renderDuration * 100) / 100;
@@ -22,7 +23,7 @@ export function useComponentTrace(componentName: string) {
       emitter.emit({
         type: "COMPONENT_MOUNT",
         source: componentName,
-        metadata: { durationMs }
+        metadata: { durationMs },
       });
     } else {
       renderCount.current += 1;
@@ -36,6 +37,7 @@ export function useComponentTrace(componentName: string) {
 
   // Track Unmount
   useEffect(() => {
+    if (!emitter?.enabled) return;
     return () => {
       emitter.emit({
         type: "COMPONENT_UNMOUNT",
@@ -50,7 +52,7 @@ export function useComponentTrace(componentName: string) {
  */
 export function useTrace() {
   const emitter = useTraceora();
-  
+
   return (name: string, metadata?: Record<string, unknown>) => {
     return emitter.startTrace(name, metadata);
   };

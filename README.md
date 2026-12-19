@@ -35,8 +35,8 @@
 
 |     | Feature                          | Description                                                                                              |
 | --- | -------------------------------- | -------------------------------------------------------------------------------------------------------- |
-| 🪄  | **One-Click IDE Jump**           | Open the exact file & line of an error in VSCode / Cursor directly from the DevTools overlay.            |
-| 🛑  | **Live Network Mocking**         | Click "Mock Request" on any API call to intercept it. Force 500 errors or fake JSON — zero code.         |
+| 🪄  | **One-Click IDE Jump**           | Open a local source frame in a detected or chosen editor during Vite development.                        |
+| 🛑  | **Live Network Mocking**         | Set an HTTP status and JSON response for a fetch method and path.                                        |
 | 🔗  | **Trace propagation**            | A trace handle can carry its ID through `trace.fetch()` into an instrumented backend request.            |
 | 🧰  | **Portable bug reports**         | Export a versioned, sanitized diagnostic report and reopen it locally or attach it to CI.                |
 | 🧪  | **Playwright diagnostics**       | Attach the browser timeline to failed and flaky Playwright tests.                                        |
@@ -57,7 +57,7 @@
 | [`@traceora/vite-plugin`](./packages/vite-plugin) | [![npm](https://img.shields.io/npm/v/@traceora/vite-plugin?style=flat-square&color=099268)](https://www.npmjs.com/package/@traceora/vite-plugin) | Babel compiler plugin — instruments named function components with block bodies.                            |
 | [`@traceora/express`](./packages/express)         | [![npm](https://img.shields.io/npm/v/@traceora/express?style=flat-square&color=099268)](https://www.npmjs.com/package/@traceora/express)         | Express middleware — injects backend events into the frontend timeline via headers.                         |
 | [`@traceora/node`](./packages/node)               | [![npm](https://img.shields.io/npm/v/@traceora/node?style=flat-square&color=099268)](https://www.npmjs.com/package/@traceora/node)               | Shared backend core — `AsyncLocalStorage`, Prisma extension, Mongoose plugin.                               |
-| [`@traceora/playwright`](./packages/playwright)   | v0.5.0                                                                                                                                           | Attach sanitized Traceora reports to failed Playwright tests.                                               |
+| [`@traceora/playwright`](./packages/playwright)   | [npm](https://www.npmjs.com/package/@traceora/playwright)                                                                                        | Attach sanitized Traceora reports to failed Playwright tests.                                               |
 
 ---
 
@@ -94,25 +94,20 @@ export default defineConfig({
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import App from "./App.tsx";
-import {
-  TraceoraProvider,
-  TraceoraErrorBoundary,
-  TraceoraDevtools,
-} from "@traceora/react";
+import { TraceoraProvider, TraceoraErrorBoundary } from "@traceora/react";
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
-    <TraceoraProvider>
+    <TraceoraProvider config={{ devtools: true, storageKey: "my-app" }}>
       <TraceoraErrorBoundary>
         <App />
-        <TraceoraDevtools /> {/* Floating timeline overlay */}
       </TraceoraErrorBoundary>
     </TraceoraProvider>
   </StrictMode>,
 );
 ```
 
-Instrumentation runs in development by default. The event buffer keeps the latest 1,000 events; request bodies and headers are not captured unless enabled explicitly.
+Mount the provider above the router. The panel remembers its layout and up to 200 recent summaries per tab. Turn off **Preserve log** or set `persistHistory: false` to disable saved history. See [React options](./packages/react/README.md) and [editor selection](./packages/vite-plugin/README.md). Instrumentation runs in development by default. The event buffer keeps the latest 1,000 events; request bodies and headers are not captured unless enabled explicitly.
 
 </details>
 
@@ -173,20 +168,26 @@ Server Actions can be wrapped with `traceAction`; their events stay server-local
 **1 — Install**
 
 ```bash
-npm install @traceora/express
+npm install @traceora/express express cors
 ```
+
+Start Express with `NODE_ENV=development` on a trusted local server. Set `allowedTracingOrigins` on the React provider for cross-origin API requests.
 
 **2 — Add middleware** (before your routes)
 
 ```ts
 import express from "express";
 import cors from "cors";
-import { traceora } from "@traceora/express";
-import { emitTraceEvent } from "@traceora/node";
+import { traceora, emitTraceEvent } from "@traceora/express";
 
 const app = express();
 
-app.use(cors({ exposedHeaders: ["X-Traceora-Events"] }));
+app.use(
+  cors({
+    origin: "http://localhost:5173",
+    exposedHeaders: ["X-Traceora-Events"],
+  }),
+);
 app.use(traceora());
 
 app.get("/api/users", (req, res) => {
@@ -252,7 +253,9 @@ pnpm install
 pnpm dev          # Build all packages in watch mode
 
 # In another terminal
-cd examples/react-vite && pnpm dev
+pnpm --filter express-server dev
+# In a third terminal
+pnpm --filter react-vite dev
 ```
 
 ---

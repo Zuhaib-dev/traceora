@@ -9,4 +9,3 @@ export * from "./router";
 export * from "./state";
 export * from "./diagnostics";
 export * from "./otel";
-export * from "./performance";

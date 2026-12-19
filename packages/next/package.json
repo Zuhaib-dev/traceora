@@ -1,7 +1,7 @@
 {
   "name": "@traceora/next",
-  "version": "0.5.0",
-  "description": "Next.js App Router instrumentation for Traceora",
+  "version": "0.5.1",
+  "description": "Next.js App Router diagnostics for React, Route Handlers, Server Actions and database timings in the Node.js runtime.",
   "author": {
     "name": "Zuhaib Rashid",
     "url": "https://zuhaibrashid.com",
@@ -9,7 +9,7 @@
   },
   "repository": {
     "type": "git",
-    "url": "https://github.com/zuhaib-dev/traceora.git",
+    "url": "git+https://github.com/zuhaib-dev/traceora.git",
     "directory": "packages/next"
   },
   "main": "./dist/index.js",
@@ -51,19 +51,21 @@
   },
   "keywords": [
     "traceora",
-    "nextjs",
-    "next",
-    "react",
-    "telemetry",
+    "debugging",
+    "devtools",
     "tracing",
-    "observability",
+    "next",
+    "nextjs",
     "app-router",
+    "react",
     "server-actions",
-    "performance"
+    "route-handlers",
+    "nodejs"
   ],
   "homepage": "https://traceora-web.vercel.app/",
   "devDependencies": {
     "@types/node": "^26.6.2",
     "@types/react": "^19.3.0"
-  }
+  },
+  "sideEffects": false
 }

@@ -4,14 +4,15 @@
 
 We actively patch security vulnerabilities in the following versions:
 
-| Package | Supported Versions |
-|---|---|
-| `@traceora/core` | Latest minor release |
-| `@traceora/react` | Latest minor release |
-| `@traceora/next` | Latest minor release |
+| Package                 | Supported Versions   |
+| ----------------------- | -------------------- |
+| `@traceora/core`        | Latest minor release |
+| `@traceora/react`       | Latest minor release |
+| `@traceora/next`        | Latest minor release |
 | `@traceora/vite-plugin` | Latest minor release |
-| `@traceora/express` | Latest minor release |
-| `@traceora/node` | Latest minor release |
+| `@traceora/express`     | Latest minor release |
+| `@traceora/node`        | Latest minor release |
+| `@traceora/playwright`  | Latest minor release |
 
 > Older minor versions receive critical patches on a case-by-case basis. We
 > strongly recommend keeping all `@traceora/*` packages on the latest release.
@@ -25,9 +26,9 @@ discussions, or pull requests.**
 
 Instead, report them privately via one of the following channels:
 
-| Method | Details |
-|---|---|
-| **Email** | [zuhaibrashid01@gmail.com](mailto:zuhaibrashid01@gmail.com) |
+| Method                         | Details                                                                                     |
+| ------------------------------ | ------------------------------------------------------------------------------------------- |
+| **Email**                      | [zuhaibrashid01@gmail.com](mailto:zuhaibrashid01@gmail.com)                                 |
 | **GitHub Security Advisories** | [Create a private advisory](https://github.com/zuhaib-dev/traceora/security/advisories/new) |
 
 ### What to Include
@@ -47,12 +48,12 @@ as possible:
 
 ## Response Timeline
 
-| Stage | Target |
-|---|---|
-| Acknowledgement of report | **48 hours** |
-| Initial triage & severity assessment | **5 business days** |
-| Patch development & testing | **30 days** (critical issues expedited) |
-| Public disclosure (coordinated) | After patch release |
+| Stage                                | Target                                  |
+| ------------------------------------ | --------------------------------------- |
+| Acknowledgement of report            | **48 hours**                            |
+| Initial triage & severity assessment | **5 business days**                     |
+| Patch development & testing          | **30 days** (critical issues expedited) |
+| Public disclosure (coordinated)      | After patch release                     |
 
 We will keep you informed of progress throughout. If you don't hear back within
 48 hours, please follow up — your report may not have been received.
@@ -81,12 +82,12 @@ The following are **out of scope**:
 
 We use the following severity levels (aligned with [CVSS v3.1](https://www.first.org/cvss/)):
 
-| Severity | CVSS Score | Description |
-|---|---|---|
-| 🔴 **Critical** | 9.0 – 10.0 | Remote code execution, full system compromise |
-| 🟠 **High** | 7.0 – 8.9 | Significant data exposure, privilege escalation |
-| 🟡 **Medium** | 4.0 – 6.9 | Limited impact, requires user interaction |
-| 🟢 **Low** | 0.1 – 3.9 | Minor information disclosure, minimal impact |
+| Severity        | CVSS Score | Description                                     |
+| --------------- | ---------- | ----------------------------------------------- |
+| 🔴 **Critical** | 9.0 – 10.0 | Remote code execution, full system compromise   |
+| 🟠 **High**     | 7.0 – 8.9  | Significant data exposure, privilege escalation |
+| 🟡 **Medium**   | 4.0 – 6.9  | Limited impact, requires user interaction       |
+| 🟢 **Low**      | 0.1 – 3.9  | Minor information disclosure, minimal impact    |
 
 ---
 

@@ -1,4 +1,13 @@
-import { asyncLocalStorage, TraceoraContext, emitTraceEvent, traceoraPrismaExtension, traceoraMongoosePlugin, serializeTraceEvents } from "@traceora/node";
+import {
+  serverTraceId,
+  TraceoraServerOptions,
+  asyncLocalStorage,
+  TraceoraContext,
+  emitTraceEvent,
+  traceoraPrismaExtension,
+  traceoraMongoosePlugin,
+  serializeTraceEvents,
+} from "@traceora/node";
 import type { TraceEvent } from "@traceora/core";
 
 export { emitTraceEvent, traceoraPrismaExtension, traceoraMongoosePlugin };
@@ -8,11 +17,14 @@ export { emitTraceEvent, traceoraPrismaExtension, traceoraMongoosePlugin };
  */
 export function withTraceora<Req extends Request, Args extends unknown[]>(
   handler: (req: Req, ...args: Args) => Response | Promise<Response>,
+  options: TraceoraServerOptions = {},
 ): (req: Req, ...args: Args) => Promise<Response> {
   return async function (req: Req, ...args: Args) {
-    const requestedTraceId = req.headers.get("x-traceora-traceid");
-    const traceId = requestedTraceId && /^[A-Za-z0-9_-]{1,128}$/.test(requestedTraceId) ? requestedTraceId : null;
-
+    const traceId = serverTraceId(
+      req.headers.get("x-traceora-traceid"),
+      req.headers.get("origin") ?? undefined,
+      options,
+    );
     if (!traceId) {
       return await handler(req, ...args);
     }
@@ -24,22 +36,19 @@ export function withTraceora<Req extends Request, Args extends unknown[]>(
 
     return asyncLocalStorage.run(context, async () => {
       const response: Response = await handler(req, ...args);
-        
-        // Next.js Response objects are immutable, so we need to clone them to add headers
-        // But only if we have events to send back!
-        const currentContext = asyncLocalStorage.getStore();
-        if (currentContext && currentContext.events.length > 0) {
-          try {
-            // We mutate the headers directly instead of recreating the Response.
-            // Recreating the response (e.g. new NextResponse(response.body, ...)) destroys Next.js
-            // internal symbols for redirects (307) and rewrites, causing protected routes to hang!
-            response.headers.set("X-Traceora-Events", serializeTraceEvents(currentContext.events));
-          } catch (e) {
-            // Headers might be read-only in some environments.
-            console.error("[Traceora] Failed to attach backend events to headers", e);
-          }
+
+      if (context.events.length) {
+        try {
+          // Preserve Next's internal response symbols for redirects and rewrites.
+          response.headers.set("Cache-Control", "private, no-store");
+          response.headers.set(
+            "X-Traceora-Events",
+            serializeTraceEvents(context.events),
+          );
+        } catch {
+          /* Some platform responses have immutable headers. */
         }
-        
+      }
       return response;
     });
   };
@@ -54,13 +63,23 @@ export function traceAction<T extends (...args: any[]) => any>(
   onTrace?: (events: TraceEvent[]) => void,
 ): T {
   return (async (...args: Parameters<T>) => {
+    if (
+      process.env.NODE_ENV === "production" &&
+      !asyncLocalStorage.getStore() &&
+      !onTrace
+    )
+      return action(...args);
     const context = asyncLocalStorage.getStore() ?? {
       traceId: `trace_${crypto.randomUUID().replace(/-/g, "").slice(0, 16)}`,
       events: [],
     };
     return asyncLocalStorage.run(context, async () => {
       const startTime = performance.now();
-      emitTraceEvent({ type: "USER_INTERACTION", source: `Server Action: ${actionName}`, metadata: { action: actionName } });
+      emitTraceEvent({
+        type: "USER_INTERACTION",
+        source: `Server Action: ${actionName}`,
+        metadata: { action: actionName },
+      });
       try {
         const result = await action(...args);
         emitTraceEvent({
@@ -75,11 +94,16 @@ export function traceAction<T extends (...args: any[]) => any>(
           type: "SERVER_ACTION",
           source: actionName,
           duration: performance.now() - startTime,
-          metadata: { status: "error", error: error instanceof Error ? error.message : String(error) },
+          metadata: {
+            status: "error",
+            error: error instanceof Error ? error.message : String(error),
+          },
         });
         throw error;
       } finally {
-        try { onTrace?.(context.events.slice()); } catch (error) {
+        try {
+          onTrace?.(context.events.slice());
+        } catch (error) {
           console.error("[Traceora] onTrace callback failed", error);
         }
       }

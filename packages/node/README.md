@@ -1,6 +1,6 @@
 <div align="center">
   <br/>
-  <img src="../../logo.svg" alt="Traceora" width="64" height="64" />
+  <img src="https://raw.githubusercontent.com/zuhaib-dev/traceora/main/logo.svg" alt="Traceora" width="64" height="64" />
   <h1>@traceora/node</h1>
   <p><strong>Shared backend primitives for the Traceora ecosystem.</strong></p>
 
@@ -28,7 +28,7 @@ npm install @traceora/node
 | --------------------------- | ------------------------------------------------------------------------------------------------ |
 | `emitTraceEvent()`          | Pushes a custom event into the current request's trace context. Safe no-op outside a request.    |
 | `traceoraPrismaExtension()` | Prisma client extension — records query timings and configured metadata for database operations. |
-| `traceoraMongoosePlugin`    | Mongoose plugin — auto-traces every operation.                                                   |
+| `traceoraMongoosePlugin`    | Mongoose plugin — traces supported query operations.                                             |
 
 ---
 
@@ -77,10 +77,10 @@ mongoose.plugin(traceoraMongoosePlugin);
 
 ## 🔗 Related Packages
 
-| Package                           | Role                                      |
-| --------------------------------- | ----------------------------------------- |
-| [`@traceora/express`](../express) | Express middleware that uses this package |
-| [`@traceora/next`](../next)       | Next.js adapter that uses this package    |
+| Package                                                                | Role                                      |
+| ---------------------------------------------------------------------- | ----------------------------------------- |
+| [`@traceora/express`](https://www.npmjs.com/package/@traceora/express) | Express middleware that uses this package |
+| [`@traceora/next`](https://www.npmjs.com/package/@traceora/next)       | Next.js adapter that uses this package    |
 
 ---
 

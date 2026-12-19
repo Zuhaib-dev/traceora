@@ -1,12 +1,16 @@
 import { EventEmitter, TraceHandle } from "./EventEmitter";
-import { sanitizeTraceData } from "./types";
-import type { TraceEventType } from "./types";
+import { sanitizeTraceData, isTraceEvent } from "./types";
 
-const EVENT_TYPES = new Set<TraceEventType>([
-  "APP_START", "COMPONENT_MOUNT", "COMPONENT_RENDER", "COMPONENT_UNMOUNT", "USER_INTERACTION",
-  "STATE_CHANGE", "NETWORK_REQUEST", "NETWORK_RESPONSE", "NETWORK_ERROR", "PERFORMANCE_WARNING",
-  "CONSOLE_WARNING", "CONSOLE_ERROR", "ROUTE_CHANGE", "DATABASE_QUERY", "WEB_VITALS", "SERVER_ACTION", "ERROR",
-]);
+export interface RequestMock {
+  status: number;
+  body: unknown;
+}
+export function requestMocks() {
+  const host = window as Window & {
+    __TRACEORA_MOCKS__?: Record<string, RequestMock>;
+  };
+  return (host.__TRACEORA_MOCKS__ ??= Object.create(null));
+}
 
 export interface NetworkInstrumentationConfig {
   allowedTracingOrigins?: (string | RegExp)[];
@@ -14,7 +18,10 @@ export interface NetworkInstrumentationConfig {
   captureRequestHeaders?: boolean;
 }
 
-export function setupNetworkInstrumentation(emitter: EventEmitter, instrumentationConfig?: NetworkInstrumentationConfig) {
+export function setupNetworkInstrumentation(
+  emitter: EventEmitter,
+  instrumentationConfig?: NetworkInstrumentationConfig,
+) {
   if (typeof window === "undefined" || !window.fetch) {
     return;
   }
@@ -22,82 +29,142 @@ export function setupNetworkInstrumentation(emitter: EventEmitter, instrumentati
   const originalFetch = window.fetch;
   let originalXhrOpen: typeof XMLHttpRequest.prototype.open | undefined;
   let originalXhrSend: typeof XMLHttpRequest.prototype.send | undefined;
-  let originalXhrSetRequestHeader: typeof XMLHttpRequest.prototype.setRequestHeader | undefined;
-  const isTraceId = (value: string | null): value is string => !!value && /^[A-Za-z0-9_-]{1,128}$/.test(value);
+  let originalXhrSetRequestHeader:
+    typeof XMLHttpRequest.prototype.setRequestHeader | undefined;
+  const isTraceId = (value: string | null): value is string =>
+    !!value && /^[A-Za-z0-9_-]{1,128}$/.test(value);
+  function allowed(url: string) {
+    try {
+      const origin = new URL(
+        url,
+        window.location.href || window.location.origin,
+      ).origin;
+      return (
+        origin === window.location.origin ||
+        !!instrumentationConfig?.allowedTracingOrigins?.some((entry) => {
+          if (typeof entry === "string") {
+            try {
+              return origin === new URL(entry).origin;
+            } catch {
+              return false;
+            }
+          }
+          return new RegExp(entry.source, entry.flags).test(origin);
+        })
+      );
+    } catch {
+      return false;
+    }
+  }
+
+  function receive(raw: string | null, traceId: string, parentId: string) {
+    if (!raw || raw.length > 8192) return;
+    try {
+      const incoming: unknown = JSON.parse(raw);
+      if (!Array.isArray(incoming)) return;
+      const ids = new Set(emitter.getAll().map((e) => e.id));
+      for (const event of incoming.slice(0, 100)) {
+        if (
+          !isTraceEvent(event) ||
+          event.traceId !== traceId ||
+          ids.has(event.id)
+        )
+          continue;
+        ids.add(event.id);
+        emitter.record({
+          ...event,
+          parentId: event.parentId ?? parentId,
+          metadata: { ...event.metadata, server: true },
+        });
+      }
+    } catch {
+      /* Ignore malformed telemetry without affecting the response. */
+    }
+  }
+
+  function start(
+    method: string,
+    url: string,
+    id?: string | null,
+  ): TraceHandle & { root?: string } {
+    if (id && isTraceId(id))
+      return {
+        traceId: id,
+        root: emitter.getInteractionId(id),
+        emit: (event) => emitter.emit({ ...event, traceId: id }),
+      };
+    const trace = emitter.startTrace(method + " " + url, { url, method });
+    return { ...trace, root: emitter.getInteractionId(trace.traceId) };
+  }
   const safeUrl = (value: string) => {
     try {
-      const parsed = new URL(value, window.location.origin);
-      return `${parsed.origin}${parsed.pathname}`;
+      const parsed = new URL(
+        value,
+        window.location.href || window.location.origin,
+      );
+      return /^https?:$/.test(parsed.protocol)
+        ? parsed.origin + parsed.pathname
+        : parsed.protocol;
     } catch {
       return value.split(/[?#]/, 1)[0];
     }
   };
 
+  const previousPolicy = emitter.canPropagate;
+  emitter.canPropagate = allowed;
   window.fetch = async function (...args) {
     const [resource, config] = args;
-    
+
     let url = "";
     if (typeof resource === "string") url = resource;
     else if (resource instanceof Request) url = resource.url;
     else if (resource instanceof URL) url = resource.toString();
 
-    const method = config?.method || (resource instanceof Request ? resource.method : "GET");
+    const method =
+      config?.method || (resource instanceof Request ? resource.method : "GET");
     const displayUrl = safeUrl(url);
-    
-    const headers = new Headers(resource instanceof Request ? resource.headers : undefined);
-    new Headers(config?.headers).forEach((value, key) => headers.set(key, value));
-    const suppliedTraceId = headers.get("X-Traceora-TraceId");
-    const trace = isTraceId(suppliedTraceId)
-      ? { traceId: suppliedTraceId, emit: (event: any) => emitter.emit({ ...event, traceId: suppliedTraceId }) }
-      : emitter.startTrace(`fetch ${method} ${displayUrl}`, { url: displayUrl, method });
-    
-    let shouldInject = false;
-    try {
-      const isRelative = url.startsWith('/');
-      const targetUrl = new URL(url, window.location.origin);
-      const isSameOrigin = targetUrl.origin === window.location.origin;
-      
-      if (isRelative || isSameOrigin) {
-        shouldInject = true;
-      } else if (instrumentationConfig?.allowedTracingOrigins) {
-        shouldInject = instrumentationConfig.allowedTracingOrigins.some((origin: string | RegExp) => {
-          if (typeof origin === 'string') {
-            try { return targetUrl.origin === new URL(origin).origin; } catch { return false; }
-          }
-          if (origin instanceof RegExp) { origin.lastIndex = 0; return origin.test(targetUrl.origin); }
-          return false;
-        });
-      }
-    } catch (e) {
-      // Ignore URL parsing errors
-    }
 
-    if (shouldInject && !isTraceId(suppliedTraceId)) {
+    if (url.startsWith("/__open-in-editor?"))
+      return originalFetch.apply(this, args);
+    const headers = new Headers(
+      config?.headers ??
+        (resource instanceof Request ? resource.headers : undefined),
+    );
+    const supplied = headers.get("X-Traceora-TraceId");
+    const trace = start(method, displayUrl, supplied);
+    const shouldInject =
+      allowed(url) &&
+      (config?.mode ??
+        (resource instanceof Request ? resource.mode : undefined)) !==
+        "no-cors";
+    if (shouldInject && !isTraceId(supplied)) {
       headers.set("X-Traceora-TraceId", trace.traceId);
     }
-    
-    const newConfig = { ...(config || {}), headers };
-    let newArgs: [RequestInfo | URL, RequestInit?];
-    if (resource instanceof Request) {
-      newArgs = [new Request(resource, newConfig)];
-    } else {
-      newArgs = [resource, newConfig];
-    }
+    const newArgs: Parameters<typeof fetch> = shouldInject
+      ? [resource, { ...config, headers }]
+      : args;
 
     // Try to parse GraphQL
     let graphqlOperation = undefined;
     let requestBody = undefined;
-    
+
     try {
       const body = config?.body;
-      if (instrumentationConfig?.captureRequestBodies && body && typeof body === "string") {
+      if (
+        instrumentationConfig?.captureRequestBodies &&
+        body &&
+        typeof body === "string"
+      ) {
         requestBody = String(sanitizeTraceData(body));
         const parsed = JSON.parse(body);
-        if (parsed.query) {
+        const clean = sanitizeTraceData(parsed);
+        if (JSON.stringify(clean) !== JSON.stringify(parsed))
+          requestBody = JSON.stringify(clean);
+        if (parsed?.query) {
           graphqlOperation = {
             operationName: parsed.operationName || "AnonymousQuery",
             query: parsed.query,
-            variables: parsed.variables
+            variables: parsed.variables,
           };
         }
       }
@@ -105,105 +172,98 @@ export function setupNetworkInstrumentation(emitter: EventEmitter, instrumentati
       // Not JSON, ignore
     }
 
-    trace.emit({
+    const request = trace.emit({
       type: "NETWORK_REQUEST",
+      parentId: trace.root,
       source: "window.fetch",
-      metadata: { 
+      metadata: {
         url: displayUrl,
         method,
+        hasQuery: url.includes("?"),
         graphql: sanitizeTraceData(graphqlOperation),
-        // Save config to allow replaying
-        ...(instrumentationConfig?.captureRequestHeaders ? {
-          requestHeaders: sanitizeTraceData(Object.fromEntries(headers.entries())),
-        } : {}),
-        ...(instrumentationConfig?.captureRequestBodies ? { replayConfig: { url: displayUrl, method, body: requestBody } } : {})
-      }
+
+        ...(instrumentationConfig?.captureRequestHeaders
+          ? {
+              requestHeaders: sanitizeTraceData(
+                Object.fromEntries(headers.entries()),
+              ),
+            }
+          : {}),
+        ...(instrumentationConfig?.captureRequestBodies
+          ? {
+              replayConfig: {
+                url: displayUrl,
+                method,
+                body: requestBody,
+                contentType: headers.get("content-type"),
+                incomplete:
+                  url.includes("?") ||
+                  (resource instanceof Request && !!resource.body) ||
+                  (config?.body != null && requestBody !== config.body),
+              },
+            }
+          : {}),
+      },
     });
 
     const startTime = performance.now();
 
-    // -- PHASE 2: LIVE NETWORK MOCKING --
-    const mocks = (window as any).__TRACEORA_MOCKS__;
-    if (mocks) {
-      for (const [pattern, mockRes] of Object.entries(mocks) as [string, any][]) {
-        if (url.includes(pattern)) {
-          const duration = 12; // Fake duration
-          const bodyStr = typeof mockRes.body === 'string' ? mockRes.body : JSON.stringify(mockRes.body);
-          
-          const fakeResponse = new Response(bodyStr, {
-            status: mockRes.status || 200,
-            headers: { 'Content-Type': 'application/json', 'x-traceora-mocked': 'true' }
-          });
-          
-          trace.emit({
-            type: "NETWORK_RESPONSE",
-            source: "window.fetch (MOCKED)",
-            duration,
-            metadata: { 
-              url: displayUrl,
-              method, 
-              status: fakeResponse.status, 
-              ok: fakeResponse.ok,
-              mocked: true,
-              sizeBytes: bodyStr.length
-            }
-          });
-          
-          return fakeResponse;
-        }
-      }
-    }
-
     try {
-      const response = await originalFetch.apply(this, newArgs);
+      const mock = requestMocks()[method.toUpperCase() + " " + displayUrl];
+      const response = mock
+        ? new Response(
+            [204, 205, 304].includes(mock.status)
+              ? null
+              : JSON.stringify(mock.body),
+            {
+              status: mock.status,
+              headers: {
+                "content-type": "application/json",
+                "x-traceora-mocked": "true",
+              },
+            },
+          )
+        : await originalFetch.apply(this, newArgs);
       const duration = performance.now() - startTime;
-      
+      if (shouldInject)
+        receive(
+          response.headers.get("x-traceora-events"),
+          trace.traceId,
+          request.id,
+        );
+
       const contentLength = response.headers.get("content-length");
       const sizeBytes = contentLength ? parseInt(contentLength, 10) : undefined;
 
       trace.emit({
         type: "NETWORK_RESPONSE",
+        parentId: request.id,
         source: "window.fetch",
         duration,
-        metadata: { 
+        metadata: {
           url: displayUrl,
-          method, 
-          status: response.status, 
+          method,
+          status: response.status,
+          ...(mock ? { mocked: true } : {}),
           ok: response.ok,
-          sizeBytes
-        }
+          sizeBytes,
+        },
       });
-
-      // 2. EXTRACT BACKEND EVENTS FROM RESPONSE HEADERS
-      const backendEventsStr = response.headers.get("x-traceora-events");
-      if (backendEventsStr) {
-        try {
-          const backendEvents = JSON.parse(backendEventsStr);
-          if (Array.isArray(backendEvents)) {
-                backendEvents.slice(0, 100).forEach(ev => {
-                  if (ev && typeof ev === "object" && EVENT_TYPES.has(ev.type as TraceEventType)) {
-                    emitter.emit({ ...ev, traceId: trace.traceId });
-                  }
-                });
-          }
-        } catch (e) {
-          console.error("[Traceora] Failed to parse backend events from headers", e);
-        }
-      }
 
       return response;
     } catch (error) {
       const duration = performance.now() - startTime;
-      
+
       trace.emit({
         type: "NETWORK_ERROR",
+        parentId: request.id,
         source: "window.fetch",
         duration,
-        metadata: { 
+        metadata: {
           url: displayUrl,
-          method, 
-          error: error instanceof Error ? error.message : String(error)
-        }
+          method,
+          error: error instanceof Error ? error.message : String(error),
+        },
       });
       throw error;
     }
@@ -215,6 +275,7 @@ export function setupNetworkInstrumentation(emitter: EventEmitter, instrumentati
     originalXhrSend = XMLHttpRequest.prototype.send;
     originalXhrSetRequestHeader = XMLHttpRequest.prototype.setRequestHeader;
 
+    const pending = new WeakMap<XMLHttpRequest, () => void>();
     interface TraceoraXMLHttpRequest extends XMLHttpRequest {
       _traceora_method?: string;
       _traceora_url?: string;
@@ -224,20 +285,28 @@ export function setupNetworkInstrumentation(emitter: EventEmitter, instrumentati
     }
 
     // Wrap the overloaded method while retaining its original implementation.
-    XMLHttpRequest.prototype.open = function (method: string, url: string | URL, ...args: any[]) {
+    XMLHttpRequest.prototype.open = function (
+      method: string,
+      url: string | URL,
+      ...args: any[]
+    ) {
       const xhr = this as TraceoraXMLHttpRequest;
+      pending.get(xhr)?.();
       xhr._traceora_method = method;
       xhr._traceora_url = url.toString();
       xhr._traceora_startTime = 0;
       xhr._traceora_headers = {};
-      
+
       xhr._traceora_trace = undefined;
 
       // @ts-expect-error Preserve the platform overload arguments when delegating.
       return originalXhrOpen!.apply(this, [method, url, ...args]);
     };
 
-    XMLHttpRequest.prototype.setRequestHeader = function (header: string, value: string) {
+    XMLHttpRequest.prototype.setRequestHeader = function (
+      header: string,
+      value: string,
+    ) {
       const xhr = this as TraceoraXMLHttpRequest;
       if (!xhr._traceora_headers) {
         xhr._traceora_headers = {};
@@ -250,111 +319,111 @@ export function setupNetworkInstrumentation(emitter: EventEmitter, instrumentati
       const xhr = this as TraceoraXMLHttpRequest;
       if (xhr._traceora_url) {
         const suppliedTraceId = xhr._traceora_headers?.["x-traceora-traceid"];
-        const validTraceId = suppliedTraceId && isTraceId(suppliedTraceId) ? suppliedTraceId : undefined;
-        const activeTrace: TraceHandle = validTraceId
-          ? { traceId: validTraceId, emit: event => emitter.emit({ ...event, traceId: validTraceId }) }
-          : emitter.startTrace(`xhr ${xhr._traceora_method} ${xhr._traceora_url}`, {
-            url: safeUrl(xhr._traceora_url ?? ""),
-            method: xhr._traceora_method,
-          });
+        const activeTrace = start(
+          xhr._traceora_method || "GET",
+          safeUrl(xhr._traceora_url),
+          suppliedTraceId,
+        );
         xhr._traceora_trace = activeTrace;
-        // Inject TraceId if same-origin or allowed
-        let shouldInject = false;
-        try {
-          const isRelative = xhr._traceora_url!.startsWith('/');
-          const targetUrl = new URL(xhr._traceora_url!, window.location.origin);
-          const isSameOrigin = targetUrl.origin === window.location.origin;
-          
-          if (isRelative || isSameOrigin) {
-            shouldInject = true;
-          } else if (instrumentationConfig?.allowedTracingOrigins) {
-            shouldInject = instrumentationConfig.allowedTracingOrigins.some((origin: string | RegExp) => {
-              if (typeof origin === 'string') {
-                try { return targetUrl.origin === new URL(origin).origin; } catch { return false; }
-              }
-              if (origin instanceof RegExp) { origin.lastIndex = 0; return origin.test(targetUrl.origin); }
-              return false;
-            });
-          }
-        } catch {
-          // Invalid URLs cannot receive a propagated trace ID.
-        }
-
-        if (shouldInject && (!xhr._traceora_headers || !xhr._traceora_headers["x-traceora-traceid"])) {
-          originalXhrSetRequestHeader!.apply(this, ["X-Traceora-TraceId", activeTrace.traceId]);
+        const shouldInject = allowed(xhr._traceora_url);
+        if (
+          shouldInject &&
+          (!xhr._traceora_headers ||
+            !xhr._traceora_headers["x-traceora-traceid"])
+        ) {
+          originalXhrSetRequestHeader!.apply(this, [
+            "X-Traceora-TraceId",
+            activeTrace.traceId,
+          ]);
         }
 
         xhr._traceora_startTime = performance.now();
-        activeTrace.emit({
+        const request = activeTrace.emit({
+          parentId: activeTrace.root,
           type: "NETWORK_REQUEST",
           source: "XMLHttpRequest",
-          metadata: { url: safeUrl(xhr._traceora_url ?? ""), method: xhr._traceora_method }
+          metadata: {
+            url: safeUrl(xhr._traceora_url ?? ""),
+            method: xhr._traceora_method,
+            hasQuery: xhr._traceora_url.includes("?"),
+          },
         });
 
         const handleLoad = () => {
           const startTime = xhr._traceora_startTime;
-          if (startTime == null || startTime <= 0 || !xhr._traceora_trace) return;
+          if (startTime == null || !xhr._traceora_trace) return;
           const duration = performance.now() - startTime;
-          
+
           let sizeBytes: number | undefined = undefined;
           const contentLength = xhr.getResponseHeader("content-length");
           if (contentLength) {
             sizeBytes = parseInt(contentLength, 10);
           } else {
-            try { sizeBytes = xhr.responseText?.length; } catch { /* responseType is not text */ }
+            try {
+              sizeBytes = xhr.responseText?.length;
+            } catch {
+              /* responseType is not text */
+            }
           }
 
+          if (shouldInject)
+            receive(
+              xhr.getResponseHeader("x-traceora-events"),
+              activeTrace.traceId,
+              request.id,
+            );
           xhr._traceora_trace.emit({
+            parentId: request.id,
             type: "NETWORK_RESPONSE",
             source: "XMLHttpRequest",
             duration,
-            metadata: { 
+            metadata: {
               url: safeUrl(xhr._traceora_url ?? ""),
-              method: xhr._traceora_method, 
-              status: xhr.status, 
+              method: xhr._traceora_method,
+              status: xhr.status,
               ok: xhr.status >= 200 && xhr.status < 300,
-              sizeBytes
-            }
+              sizeBytes,
+            },
           });
-
-          // EXTRACT BACKEND EVENTS
-          const backendEventsStr = xhr.getResponseHeader("x-traceora-events");
-          if (backendEventsStr) {
-            try {
-              const backendEvents = JSON.parse(backendEventsStr);
-              if (Array.isArray(backendEvents)) {
-                backendEvents.slice(0, 100).forEach((ev: any) => {
-                  if (ev && typeof ev === "object" && EVENT_TYPES.has(ev.type as TraceEventType)) {
-                    xhr._traceora_trace?.emit({ ...ev, traceId: xhr._traceora_trace.traceId });
-                  }
-                });
-              }
-            } catch (e) {
-              console.error("[Traceora] Failed to parse backend events from XHR headers", e);
-            }
-          }
         };
 
         const handleError = () => {
           const startTime = xhr._traceora_startTime;
-          if (startTime == null || startTime <= 0 || !xhr._traceora_trace) return;
+          if (startTime == null || !xhr._traceora_trace) return;
           const duration = performance.now() - startTime;
           xhr._traceora_trace.emit({
+            parentId: request.id,
             type: "NETWORK_ERROR",
             source: "XMLHttpRequest",
             duration,
-            metadata: { 
+            metadata: {
               url: safeUrl(xhr._traceora_url ?? ""),
-              method: xhr._traceora_method, 
-              error: "Network Error"
-            }
+              method: xhr._traceora_method,
+              error: "Network Error",
+            },
           });
         };
 
-        xhr.addEventListener("load", handleLoad, { once: true });
-        xhr.addEventListener("error", handleError, { once: true });
-        xhr.addEventListener("abort", handleError, { once: true });
-        xhr.addEventListener("timeout", handleError, { once: true });
+        // A browser can run a promise continuation from onload before the next
+        // load listener. Read the completed response while it still belongs to this request.
+        const types = ["readystatechange", "load", "error", "abort", "timeout"];
+        const detach = () => {
+          for (const type of types) xhr.removeEventListener(type, finish, true);
+          pending.delete(xhr);
+        };
+        const finish = (event: Event) => {
+          if (
+            event.type === "readystatechange" &&
+            (xhr.readyState !== 4 || !xhr.status)
+          )
+            return;
+          detach();
+          if (event.type === "load" || event.type === "readystatechange")
+            handleLoad();
+          else handleError();
+        };
+        pending.set(xhr, detach);
+        for (const type of types) xhr.addEventListener(type, finish, true);
       }
 
       // @ts-expect-error Preserve the platform overload arguments when delegating.
@@ -363,18 +432,33 @@ export function setupNetworkInstrumentation(emitter: EventEmitter, instrumentati
   }
 
   (wrappedFetch as any).__traceoraOriginal = originalFetch;
-  const wrappedXhrOpen = typeof window.XMLHttpRequest !== "undefined" ? XMLHttpRequest.prototype.open : undefined;
-  const wrappedXhrSend = typeof window.XMLHttpRequest !== "undefined" ? XMLHttpRequest.prototype.send : undefined;
-  const wrappedXhrSetRequestHeader = typeof window.XMLHttpRequest !== "undefined" ? XMLHttpRequest.prototype.setRequestHeader : undefined;
+  const wrappedXhrOpen =
+    typeof window.XMLHttpRequest !== "undefined"
+      ? XMLHttpRequest.prototype.open
+      : undefined;
+  const wrappedXhrSend =
+    typeof window.XMLHttpRequest !== "undefined"
+      ? XMLHttpRequest.prototype.send
+      : undefined;
+  const wrappedXhrSetRequestHeader =
+    typeof window.XMLHttpRequest !== "undefined"
+      ? XMLHttpRequest.prototype.setRequestHeader
+      : undefined;
 
   return () => {
+    if (emitter.canPropagate === allowed) emitter.canPropagate = previousPolicy;
     if (window.fetch === wrappedFetch) {
       window.fetch = originalFetch;
     }
     if (typeof window.XMLHttpRequest !== "undefined") {
-      if (originalXhrOpen && XMLHttpRequest.prototype.open === wrappedXhrOpen) XMLHttpRequest.prototype.open = originalXhrOpen;
-      if (originalXhrSend && XMLHttpRequest.prototype.send === wrappedXhrSend) XMLHttpRequest.prototype.send = originalXhrSend;
-      if (originalXhrSetRequestHeader && XMLHttpRequest.prototype.setRequestHeader === wrappedXhrSetRequestHeader) {
+      if (originalXhrOpen && XMLHttpRequest.prototype.open === wrappedXhrOpen)
+        XMLHttpRequest.prototype.open = originalXhrOpen;
+      if (originalXhrSend && XMLHttpRequest.prototype.send === wrappedXhrSend)
+        XMLHttpRequest.prototype.send = originalXhrSend;
+      if (
+        originalXhrSetRequestHeader &&
+        XMLHttpRequest.prototype.setRequestHeader === wrappedXhrSetRequestHeader
+      ) {
         XMLHttpRequest.prototype.setRequestHeader = originalXhrSetRequestHeader;
       }
     }

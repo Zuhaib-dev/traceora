@@ -6,7 +6,7 @@ export function setupRouterInstrumentation(emitter: EventEmitter) {
   const originalPushState = history.pushState;
   const originalReplaceState = history.replaceState;
 
-  let currentPath = window.location.pathname + window.location.search;
+  let currentPath = window.location.pathname;
 
   const emitRouteChange = (newPath: string, type: string) => {
     if (currentPath !== newPath) {
@@ -17,37 +17,45 @@ export function setupRouterInstrumentation(emitter: EventEmitter) {
           from: currentPath,
           to: newPath,
           navigationType: type,
-        }
+        },
       });
       currentPath = newPath;
     }
   };
 
-  const wrappedPushState = function (this: History, ...args: Parameters<History["pushState"]>) {
+  const wrappedPushState = function (
+    this: History,
+    ...args: Parameters<History["pushState"]>
+  ) {
     const result = originalPushState.apply(this, args);
-    const newPath = window.location.pathname + window.location.search;
-    emitRouteChange(newPath, 'push');
+    const newPath = window.location.pathname;
+    emitRouteChange(newPath, "push");
     return result;
   };
   history.pushState = wrappedPushState;
 
-  const wrappedReplaceState = function (this: History, ...args: Parameters<History["replaceState"]>) {
+  const wrappedReplaceState = function (
+    this: History,
+    ...args: Parameters<History["replaceState"]>
+  ) {
     const result = originalReplaceState.apply(this, args);
-    const newPath = window.location.pathname + window.location.search;
-    emitRouteChange(newPath, 'replace');
+    const newPath = window.location.pathname;
+    emitRouteChange(newPath, "replace");
     return result;
   };
   history.replaceState = wrappedReplaceState;
 
   const onPopState = () => {
-    const newPath = window.location.pathname + window.location.search;
-    emitRouteChange(newPath, 'popstate');
+    const newPath = window.location.pathname;
+    emitRouteChange(newPath, "popstate");
   };
-  window.addEventListener('popstate', onPopState);
+  window.addEventListener("popstate", onPopState);
 
   return () => {
-    if (history.pushState === wrappedPushState) history.pushState = originalPushState;
-    if (history.replaceState === wrappedReplaceState) history.replaceState = originalReplaceState;
-    window.removeEventListener('popstate', onPopState);
+    if (history.pushState === wrappedPushState)
+      history.pushState = originalPushState;
+    if (history.replaceState === wrappedReplaceState)
+      history.replaceState = originalReplaceState;
+    window.removeEventListener("popstate", onPopState);
   };
 }

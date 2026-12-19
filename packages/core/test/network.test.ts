@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { EventEmitter } from "../src/EventEmitter";
 import { EventStore } from "../src/EventStore";
-import { setupNetworkInstrumentation } from "../src/network";
+import { requestMocks, setupNetworkInstrumentation } from "../src/network";
 
 describe("Network instrumentation", () => {
   let emitter: EventEmitter;
@@ -10,10 +10,12 @@ describe("Network instrumentation", () => {
 
   beforeEach(() => {
     emitter = new EventEmitter(new EventStore());
-    fetchMock = vi.fn().mockResolvedValue(new Response("{\"ok\":true}", {
-      status: 200,
-      headers: { "content-length": "11" },
-    }));
+    fetchMock = vi.fn().mockResolvedValue(
+      new Response('{"ok":true}', {
+        status: 200,
+        headers: { "content-length": "11" },
+      }),
+    );
     vi.stubGlobal("window", {
       fetch: fetchMock,
       location: { origin: "http://localhost:3000" },
@@ -36,8 +38,10 @@ describe("Network instrumentation", () => {
     });
 
     const events = emitter.getAll();
-    expect(events.map(event => event.type)).toEqual([
-      "USER_INTERACTION", "NETWORK_REQUEST", "NETWORK_RESPONSE",
+    expect(events.map((event) => event.type)).toEqual([
+      "USER_INTERACTION",
+      "NETWORK_REQUEST",
+      "NETWORK_RESPONSE",
     ]);
     expect(events[1].metadata).toMatchObject({
       url: "http://localhost:3000/api/data",
@@ -49,20 +53,31 @@ describe("Network instrumentation", () => {
     expect(events[2].metadata).toMatchObject({ status: 200, sizeBytes: 11 });
 
     const requestConfig = fetchMock.mock.calls[0][1] as RequestInit;
-    expect(new Headers(requestConfig.headers).get("x-traceora-traceid")).toBe(events[0].traceId);
+    expect(new Headers(requestConfig.headers).get("x-traceora-traceid")).toBe(
+      events[0].traceId,
+    );
   });
 
   it("reuses a valid incoming trace ID without creating a new interaction", async () => {
     cleanup = setupNetworkInstrumentation(emitter);
 
-    await window.fetch("/api/data", { headers: { "X-Traceora-TraceId": "trace_existing-1" } });
+    await window.fetch("/api/data", {
+      headers: { "X-Traceora-TraceId": "trace_existing-1" },
+    });
 
-    expect(emitter.getAll().map(event => event.type)).toEqual(["NETWORK_REQUEST", "NETWORK_RESPONSE"]);
-    expect(emitter.getAll().every(event => event.traceId === "trace_existing-1")).toBe(true);
+    expect(emitter.getAll().map((event) => event.type)).toEqual([
+      "NETWORK_REQUEST",
+      "NETWORK_RESPONSE",
+    ]);
+    expect(
+      emitter.getAll().every((event) => event.traceId === "trace_existing-1"),
+    ).toBe(true);
   });
 
   it("only propagates trace IDs to explicitly allowed external origins", async () => {
-    cleanup = setupNetworkInstrumentation(emitter, { allowedTracingOrigins: ["https://api.example.com"] });
+    cleanup = setupNetworkInstrumentation(emitter, {
+      allowedTracingOrigins: ["https://api.example.com"],
+    });
 
     await window.fetch("https://api.example.com/data");
     await window.fetch("https://api.example.com.attacker.invalid/data");
@@ -74,14 +89,19 @@ describe("Network instrumentation", () => {
   });
 
   it("sanitizes opt-in request bodies before storing them", async () => {
-    cleanup = setupNetworkInstrumentation(emitter, { captureRequestBodies: true });
+    cleanup = setupNetworkInstrumentation(emitter, {
+      captureRequestBodies: true,
+    });
 
     await window.fetch("/api/login", {
       method: "POST",
       body: JSON.stringify({ password: "private", name: "Ari" }),
     });
 
-    const replayConfig = emitter.getAll().find(event => event.type === "NETWORK_REQUEST")?.metadata?.replayConfig as { body: string };
+    const replayConfig = emitter
+      .getAll()
+      .find((event) => event.type === "NETWORK_REQUEST")?.metadata
+      ?.replayConfig as { body: string };
     expect(replayConfig.body).toContain("[REDACTED]");
     expect(replayConfig.body).not.toContain("private");
   });
@@ -107,5 +127,98 @@ describe("Network instrumentation", () => {
 
     expect(window.fetch).toBe(fetchMock);
     expect(window.fetch).not.toBe(wrappedFetch);
+  });
+
+  it("preserves trusted server identity and timestamp, links parallel requests and skips mismatched events", async () => {
+    cleanup = setupNetworkInstrumentation(emitter);
+    const trace = emitter.startTrace("load");
+    fetchMock.mockImplementation(
+      async (path: string) =>
+        new Response(null, {
+          headers: {
+            "X-Traceora-Events": JSON.stringify([
+              { id: "bad", type: "ERROR", traceId: "wrong", timestamp: 1 },
+              {
+                id: path.slice(1),
+                type: "DATABASE_QUERY",
+                traceId: trace.traceId,
+                timestamp: 123,
+                metadata: { token: "private" },
+              },
+              {
+                id: path.slice(1),
+                type: "DATABASE_QUERY",
+                traceId: trace.traceId,
+                timestamp: 123,
+              },
+            ]),
+          },
+        }),
+    );
+    vi.stubGlobal("fetch", window.fetch);
+    await Promise.all([trace.fetch("/one"), trace.fetch("/two")]);
+    const events = emitter.getAll();
+    expect(events).toHaveLength(7);
+    for (const name of ["one", "two"]) {
+      const request = events.find(
+        (e) =>
+          e.type === "NETWORK_REQUEST" &&
+          e.metadata?.url === "http://localhost:3000/" + name,
+      )!;
+      expect(request.parentId).toBe(events[0].id);
+      expect(events.find((e) => e.id === name)).toMatchObject({
+        timestamp: 123,
+        parentId: request.id,
+        metadata: { server: true, token: "[REDACTED]" },
+      });
+      expect(
+        events.find(
+          (e) => e.type === "NETWORK_RESPONSE" && e.parentId === request.id,
+        ),
+      ).toBeDefined();
+    }
+  });
+  it("does not attach trace headers to protocol-relative external URLs or no-cors requests", async () => {
+    cleanup = setupNetworkInstrumentation(emitter);
+    vi.stubGlobal("fetch", window.fetch);
+    const trace = emitter.startTrace("load");
+    await trace.fetch("//other.test/data");
+    await trace.fetch("/data", { mode: "no-cors" });
+    await window.fetch("//other.test/data");
+    for (const [, opts] of fetchMock.mock.calls)
+      expect(new Headers(opts?.headers).has("x-traceora-traceid")).toBe(false);
+  });
+  it("matches mocks by method, origin and exact path", async () => {
+    cleanup = setupNetworkInstrumentation(emitter);
+    requestMocks()["GET http://localhost:3000/users"] = {
+      status: 503,
+      body: { retry: true },
+    };
+    const result = await window.fetch("/users");
+    expect(result.status).toBe(503);
+    expect(await result.json()).toEqual({ retry: true });
+    await window.fetch("/users/2");
+    await window.fetch("/users", { method: "POST" });
+    await window.fetch("https://other.test/users");
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+  });
+  it("respects RequestInit header replacement and disables replay of incomplete requests", async () => {
+    cleanup = setupNetworkInstrumentation(emitter, {
+      captureRequestBodies: true,
+      captureRequestHeaders: true,
+    });
+    const input = new Request("http://localhost:3000/api?q=private", {
+      headers: { "x-old": "private" },
+    });
+    await window.fetch(input, {
+      headers: { authorization: "Bearer private", "x-new": "yes" },
+    });
+    const headers = new Headers(fetchMock.mock.calls[0][1].headers);
+    expect(headers.has("x-old")).toBe(false);
+    expect(headers.get("x-new")).toBe("yes");
+    expect(JSON.stringify(emitter.getAll())).not.toContain("private");
+    expect(emitter.getAll()[1].metadata?.replayConfig).toMatchObject({
+      incomplete: true,
+    });
   });
 });

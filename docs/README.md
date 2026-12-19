@@ -26,7 +26,7 @@ Correlation is opt-in at the request boundary: unrelated events and requests are
 
 ## Diagnostic reports and privacy
 
-Reports are versioned JSON snapshots intended for sharing, offline review, and CI artifacts. They are sanitized before export and bounded to avoid unbounded attachments. Treat any captured metadata as application data: leave request body/header capture disabled unless the data is safe to retain. Traceora stores events in memory by default and does not upload them to a Traceora service.
+Reports are versioned JSON snapshots intended for sharing, offline review, and CI artifacts. They are sanitized before export and bounded to avoid unbounded attachments. Treat any captured metadata as application data: leave request body/header capture disabled unless the data is safe to retain. The React provider keeps up to 200 summaries in tab session storage by default. Set `persistHistory: false` for memory-only events. Traceora keeps the full event buffer in memory and does not upload them to a Traceora service.
 
 ## State and performance tools
 
@@ -38,7 +38,7 @@ Core can convert Traceora events to OpenTelemetry-compatible span objects and ca
 
 ## Development
 
-See each package README for installation and usage. The repository is a pnpm workspace. Package versions are maintained independently and should be updated together when preparing a release.
+See each package README for installation and usage. The repository is a pnpm workspace. Run `pnpm build`, `pnpm test`, `pnpm check:packages`, `pnpm --filter react-vite build` and `pnpm test:e2e` before releasing. Install Chromium once with `pnpm exec playwright install chromium`.
 
 ## License
 

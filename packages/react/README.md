@@ -1,6 +1,6 @@
 <div align="center">
   <br/>
-  <img src="../../logo.svg" alt="Traceora" width="64" height="64" />
+  <img src="https://raw.githubusercontent.com/zuhaib-dev/traceora/main/logo.svg" alt="Traceora" width="64" height="64" />
   <h1>@traceora/react</h1>
   <p><strong>React bindings, Context Providers & DevTools UI for Traceora.</strong></p>
 
@@ -20,7 +20,7 @@
 npm install @traceora/react @traceora/core
 ```
 
-> **Tip:** Also install [`@traceora/vite-plugin`](../vite-plugin) to instrument named function components with block bodies.
+> **Tip:** Also install [`@traceora/vite-plugin`](https://www.npmjs.com/package/@traceora/vite-plugin) to instrument named function components with block bodies.
 
 ---
 
@@ -41,23 +41,24 @@ npm install @traceora/react @traceora/core
 ### 1. Wrap your application
 
 ```tsx
-import {
-  TraceoraProvider,
-  TraceoraErrorBoundary,
-  TraceoraDevtools,
-} from "@traceora/react";
+import { TraceoraProvider, TraceoraErrorBoundary } from "@traceora/react";
 
 function App() {
   return (
-    <TraceoraProvider>
+    <TraceoraProvider config={{ devtools: true, storageKey: "my-app" }}>
       <TraceoraErrorBoundary>
         <YourApp />
-        <TraceoraDevtools /> {/* Floating timeline overlay */}
       </TraceoraErrorBoundary>
     </TraceoraProvider>
   );
 }
 ```
+
+Mount the provider once above your router. The panel sits outside the app profiler and error boundary. Existing `<TraceoraDevtools />` components register the same panel for the lifetime of the provider. Use `devtools: true` if an initial render can fail before registration.
+
+The open state, position, expanded view and filter survive navigation and reloads in the same tab. **Preserve log** saves up to 200 recent event summaries in session storage. They contain labels, URL paths and timing information. Keep sensitive values out of labels and paths. Request payloads, headers, state snapshots, stack traces and console messages stay out of the saved summaries. **Clear history** removes both saved and live events. Set `persistHistory: false` to force memory-only event capture. Use a distinct `storageKey` for each project on a shared origin.
+
+Select a trace to inspect its waterfall. **Pause** freezes the view while capture continues. **Mock** matches fetch by HTTP method, origin and path, ignoring the query string. Mocks expire on page reload. Replay requires opt-in body capture, a complete same-origin request and confirmation. Browser credentials may be sent again. Custom request headers are not replayed.
 
 ### 2. Trace interactions manually
 
@@ -87,12 +88,12 @@ The provider records React subtree commit durations. The **Perf** filter display
 
 ## 🔗 Related Packages
 
-| Package                                   | Role                                                               |
-| ----------------------------------------- | ------------------------------------------------------------------ |
-| [`@traceora/core`](../core)               | The underlying event engine                                        |
-| [`@traceora/vite-plugin`](../vite-plugin) | Build-time instrumentation for supported named function components |
-| [`@traceora/next`](../next)               | Next.js-specific integration                                       |
-| [`@traceora/playwright`](../playwright)   | Attach sanitized diagnostic reports to Playwright tests            |
+| Package                                                                        | Role                                                                |
+| ------------------------------------------------------------------------------ | ------------------------------------------------------------------- |
+| [`@traceora/core`](https://www.npmjs.com/package/@traceora/core)               | The underlying event engine                                         |
+| [`@traceora/vite-plugin`](https://www.npmjs.com/package/@traceora/vite-plugin) | Development instrumentation for supported named function components |
+| [`@traceora/next`](https://www.npmjs.com/package/@traceora/next)               | Next.js-specific integration                                        |
+| [`@traceora/playwright`](https://www.npmjs.com/package/@traceora/playwright)   | Attach sanitized diagnostic reports to Playwright tests             |
 
 ---
 
