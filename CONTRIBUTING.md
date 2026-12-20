@@ -17,8 +17,8 @@ Thanks for your interest in contributing! 🎉 This guide will get you set up qu
 
 ## Prerequisites
 
-- **Node.js** ≥ 18
-- **pnpm** — Install with `npm install -g pnpm`
+- **Node.js** 22 for workspace development
+- **pnpm** 12.6.0, matching the root package manager
 - **Git**
 
 ---
@@ -30,18 +30,18 @@ Thanks for your interest in contributing! 🎉 This guide will get you set up qu
 git clone https://github.com/<your-username>/traceora.git
 cd traceora
 
-# 2. Install dependencies
-pnpm install
+# 2. Install and build
+pnpm install --frozen-lockfile
+pnpm build
 
-# 3. Build all packages in watch mode
-pnpm dev
+# 3. Start the API
+pnpm --filter express-server dev
 
-# 4. Run the playground (in a new terminal)
-cd examples/react-vite
-pnpm dev
+# 4. Start the playground from the root in a second terminal
+pnpm --filter react-vite dev
 ```
 
-The playground runs at `http://localhost:5173` and hot-reloads when you edit any package.
+The playground runs at `http://localhost:5173` by default. Run `pnpm dev` in a third terminal to rebuild packages as you edit.
 
 ---
 
@@ -55,12 +55,13 @@ traceora/
 │   ├── next/           # Next.js App Router integration
 │   ├── vite-plugin/    # Babel auto-tracking plugin
 │   ├── express/        # Express middleware adapter
+│   ├── playwright/     # Browser report attachments
 │   └── node/           # Shared backend primitives
 ├── examples/
 │   ├── react-vite/     # React + Vite playground
 │   └── express-server/ # Express test server
 ├── apps/
-│   └── web/            # Traceora marketing website
+│   └── web/            # Traceora website and versioned guides
 └── docs/               # Architecture & internal docs
 ```
 
@@ -68,16 +69,21 @@ traceora/
 
 ## Development Workflow
 
-| Command | Description |
-|---|---|
-| `pnpm install` | Install all workspace dependencies. |
-| `pnpm dev` | Build all packages in watch mode (`tsup --watch`). |
-| `pnpm build` | One-shot production build of all packages. |
-| `pnpm test` | Run all tests with Vitest. |
-| `pnpm test:watch` | Run tests in watch mode. |
-| `pnpm lint` | Lint all `.ts` / `.tsx` files with ESLint. |
-| `pnpm format` | Format everything with Prettier. |
-| `pnpm clean` | Remove all `dist/` directories. |
+| Command                             | Description                                                             |
+| ----------------------------------- | ----------------------------------------------------------------------- |
+| `pnpm install`                      | Install all workspace dependencies.                                     |
+| `pnpm dev`                          | Build all packages in watch mode (`tsup --watch`).                      |
+| `pnpm build`                        | One-shot production build of all packages.                              |
+| `pnpm test`                         | Run all tests with Vitest.                                              |
+| `pnpm --filter @traceora/web dev`   | Start the website locally.                                              |
+| `pnpm --filter @traceora/web build` | Type-check and build the static guides.                                 |
+| `pnpm test:web`                     | Test the production website with Chromium.                              |
+| `pnpm check:packages`               | Validate the local npm archives.                                        |
+| `pnpm test:e2e`                     | Test DevTools after building the React example and installing Chromium. |
+| `pnpm test:watch`                   | Run tests in watch mode.                                                |
+| `pnpm lint`                         | Lint all `.ts` / `.tsx` files with ESLint.                              |
+| `pnpm format`                       | Format everything with Prettier.                                        |
+| `pnpm clean`                        | Remove all `dist/` directories.                                         |
 
 ### Tips
 

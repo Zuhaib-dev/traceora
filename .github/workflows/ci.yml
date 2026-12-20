@@ -54,5 +54,8 @@ jobs:
       - name: Test DevTools in Chromium
         run: pnpm test:e2e
 
-      - name: Type-check web app
-        run: pnpm --filter my-project exec tsc --noEmit --incremental false
+      - name: Build and type-check Traceora website
+        run: pnpm --filter @traceora/web build
+
+      - name: Test production site and documentation
+        run: pnpm test:web

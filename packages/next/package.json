@@ -62,10 +62,13 @@
     "route-handlers",
     "nodejs"
   ],
-  "homepage": "https://traceora-web.vercel.app/",
+  "homepage": "https://traceora-web.vercel.app/docs/next",
   "devDependencies": {
     "@types/node": "^26.6.2",
     "@types/react": "^19.3.0"
   },
-  "sideEffects": false
+  "sideEffects": false,
+  "bugs": {
+    "url": "https://github.com/zuhaib-dev/traceora/issues"
+  }
 }

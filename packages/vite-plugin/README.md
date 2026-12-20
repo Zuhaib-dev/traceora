@@ -1,30 +1,28 @@
-<div align="center">
-  <br/>
-  <img src="https://raw.githubusercontent.com/zuhaib-dev/traceora/main/logo.svg" alt="Traceora" width="64" height="64" />
-  <h1>@traceora/vite-plugin</h1>
-  <p><strong>Development instrumentation for supported React components.</strong></p>
+# @traceora/vite-plugin
 
-<a href="https://www.npmjs.com/package/@traceora/vite-plugin"><img src="https://img.shields.io/npm/v/@traceora/vite-plugin.svg?style=flat-square&color=099268" alt="npm" /></a>&ensp;
-<a href="https://www.npmjs.com/package/@traceora/vite-plugin"><img src="https://img.shields.io/npm/dm/@traceora/vite-plugin?style=flat-square&color=099268" alt="downloads" /></a>&ensp;
-<a href="https://github.com/zuhaib-dev/traceora/blob/main/LICENSE"><img src="https://img.shields.io/github/license/zuhaib-dev/traceora?style=flat-square&color=099268" alt="license" /></a>
-<br/><br/>
-</div>
+Add React lifecycle events and jump from an error frame to the source file in your editor.
 
-> The Vite plugin uses Babel during development to inject `useComponentTrace` into supported named function components. It does not instrument every React component shape; use the hook directly for unsupported forms.
+[Package guide](https://traceora-web.vercel.app/docs/vite-plugin) · [Source preview](https://traceora-web.vercel.app/docs/preview/vite-plugin) · [GitHub](https://github.com/zuhaib-dev/traceora/tree/main/packages/vite-plugin) · [Report an issue](https://github.com/zuhaib-dev/traceora/issues)
 
----
+## Install from npm
 
-## 📥 Installation
+Complete the [React quickstart](https://traceora-web.vercel.app/docs) first. Add the plugin as a development dependency to your Vite 5–8 project.
 
 ```bash
-npm install -D @traceora/vite-plugin
+npm install -D @traceora/vite-plugin@0.5.0
 ```
 
----
+**v0.5.0** · Guard the plugin with `command === "serve" && traceoraPlugin()` in Vite’s config callback. Set `TRACEORA_EDITOR=cursor` before starting Vite to choose Cursor. [Follow the published guide](https://traceora-web.vercel.app/docs/vite-plugin).
 
-## 🔧 Usage
+## Work with v0.5.1 from source
 
-Add it to `vite.config.ts`. **Place it before the React plugin** so it transforms code first.
+The examples below target the unpublished workspace. [Build it locally](https://traceora-web.vercel.app/docs/preview#install) with `pnpm install --frozen-lockfile` and `pnpm build` at the repository root. Use the workspace packages when trying these examples.
+
+### Configure Vite
+
+Place Traceora before the React plugin, restart Vite and open a page with a named function component. Check for mount and render events using emitter.getAll().
+
+**vite.config.ts**
 
 ```ts
 import { defineConfig } from "vite";
@@ -32,65 +30,30 @@ import react from "@vitejs/plugin-react";
 import { traceoraPlugin } from "@traceora/vite-plugin";
 
 export default defineConfig({
-  plugins: [
-    traceoraPlugin(), // ← Must come first
-    react(),
-  ],
+  plugins: [traceoraPlugin(), react()],
 });
 ```
 
 ### Open in editor
 
-Use the editor picker beside an error frame to select an IDE for this tab. Automatic detection uses hints from the terminal that launched Vite. Standalone terminals or multiple open workspaces may need an explicit choice.
+Select a local error frame, choose Auto or a preferred editor and press Open in editor. Auto reads the terminal that started Vite. A standalone shell may give no editor hints.
 
-Priority runs from `TRACEORA_EDITOR` (an executable, without arguments), to the panel picker, to `traceoraPlugin({ editor: "cursor" })`, then terminal hints, recognized `VISUAL` or `EDITOR` commands and installed CLI fallbacks. Restart Vite after changing the environment or plugin config. Use `antigravity-ide`, `code`, `code-insiders`, `codium`, `cursor`, `windsurf`, `zed`, `webstorm`, `idea` or `subl`. Custom commands receive `--goto file:line:column`.
+**Terminal · macOS / Linux**
 
-The local Vite bridge resolves source maps when available and accepts files inside the project root. The plugin runs during dev serve only. Keep the dev server local.
-
----
-
-## ⚙️ How It Works
-
-The plugin hooks into Vite's `transform` step and runs a Babel pass on every `.tsx` / `.jsx` file.
-
-**Your code:**
-
-```tsx
-export function Profile() {
-  return <div>Hello</div>;
-}
+```bash
+TRACEORA_EDITOR=cursor npm run dev
 ```
 
-**What the plugin outputs (during development):**
+> TRACEORA_EDITOR takes priority over the tab picker, then the plugin’s editor option, terminal hints and fallback commands. Try traceoraPlugin({ editor: "zed" }) for a project preference.
 
-```tsx
-import { useComponentTrace as __useComponentTrace } from "@traceora/react";
+### Check component coverage
 
-export function Profile() {
-  __useComponentTrace("Profile");
-  return <div>Hello</div>;
-}
-```
+Use useComponentTrace manually for unsupported component shapes. If a component appears twice, check for a second hook or development Strict Mode. Keep the Vite server on a trusted local interface.
 
-The injection happens entirely at build time — your source files are never modified. The result is:
+### Editor commands
 
-- ✅ Mounts and renders are tracked for supported components
-- ✅ Named function declarations, function expressions, and block-bodied arrow functions are supported
-- ✅ Component name is preserved for the DevTools timeline
-- ✅ Zero impact on your source code
-- ✅ Error frames can open in your selected editor during Vite development (install the editor CLI or set `TRACEORA_EDITOR`)
+The picker supports `code`, `code-insiders`, `codium`, `cursor`, `antigravity-ide`, `windsurf`, `zed`, `webstorm`, `idea` and `subl`. Use the executable alone for `TRACEORA_EDITOR`. Custom commands receive `--goto file:line:column`.
 
----
+If a file fails to open, check that the frame points inside the Vite project and that the CLI works in the same terminal. Restart Vite after changing environment variables. The plugin runs during development serve only. See the [React provider setup](https://traceora-web.vercel.app/docs/preview/react).
 
-## 🔗 Related Packages
-
-| Package                                                            | Role                                        |
-| ------------------------------------------------------------------ | ------------------------------------------- |
-| [`@traceora/react`](https://www.npmjs.com/package/@traceora/react) | The hooks & DevTools UI this plugin injects |
-| [`@traceora/core`](https://www.npmjs.com/package/@traceora/core)   | The underlying event engine                 |
-
----
-
-<div align="center">
-  <sub>Part of the <a href="https://github.com/zuhaib-dev/traceora">Traceora</a> ecosystem · Built by <a href="https://zuhaibrashid.com">Zuhaib Rashid</a></sub>
-</div>
+[Troubleshooting](https://traceora-web.vercel.app/docs/preview/troubleshooting) · [Version guide](https://traceora-web.vercel.app/docs/releases) · [MIT license](https://github.com/zuhaib-dev/traceora/blob/main/LICENSE) © [Zuhaib Rashid](https://zuhaibrashid.com)

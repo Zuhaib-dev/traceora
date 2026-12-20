@@ -1,89 +1,76 @@
-<div align="center">
-  <br/>
-  <img src="https://raw.githubusercontent.com/zuhaib-dev/traceora/main/logo.svg" alt="Traceora" width="64" height="64" />
-  <h1>@traceora/node</h1>
-  <p><strong>Shared backend primitives for the Traceora ecosystem.</strong></p>
+# @traceora/node
 
-<a href="https://www.npmjs.com/package/@traceora/node"><img src="https://img.shields.io/npm/v/@traceora/node.svg?style=flat-square&color=099268" alt="npm" /></a>&ensp;
-<a href="https://www.npmjs.com/package/@traceora/node"><img src="https://img.shields.io/npm/dm/@traceora/node?style=flat-square&color=099268" alt="downloads" /></a>&ensp;
-<a href="https://github.com/zuhaib-dev/traceora/blob/main/LICENSE"><img src="https://img.shields.io/github/license/zuhaib-dev/traceora?style=flat-square&color=099268" alt="license" /></a>
-<br/><br/>
-</div>
+Collect events across async calls and measure Prisma or Mongoose operations inside a request.
 
-> The shared backend core that powers both `@traceora/express` and `@traceora/next`. Contains `AsyncLocalStorage` context management, database plugins, and the `emitTraceEvent` function.
+[Package guide](https://traceora-web.vercel.app/docs/node) · [Source preview](https://traceora-web.vercel.app/docs/preview/node) · [GitHub](https://github.com/zuhaib-dev/traceora/tree/main/packages/node) · [Report an issue](https://github.com/zuhaib-dev/traceora/issues)
 
----
+## Install from npm
 
-## 📥 Installation
+Install in the Node.js server workspace. Use the same version as the Express or Next.js adapter.
 
 ```bash
-npm install @traceora/node
+npm install @traceora/node@0.5.0
 ```
 
----
+**v0.5.0** · Use `emitTraceEvent()` inside an Express or Next.js trace. The optional Prisma and Mongoose examples below work with both versions. [Follow the published guide](https://traceora-web.vercel.app/docs/node).
 
-## ✨ Exports
+## Work with v0.5.1 from source
 
-| Export                      | Description                                                                                      |
-| --------------------------- | ------------------------------------------------------------------------------------------------ |
-| `emitTraceEvent()`          | Pushes a custom event into the current request's trace context. Safe no-op outside a request.    |
-| `traceoraPrismaExtension()` | Prisma client extension — records query timings and configured metadata for database operations. |
-| `traceoraMongoosePlugin`    | Mongoose plugin — traces supported query operations.                                             |
+The examples below target the unpublished workspace. [Build it locally](https://traceora-web.vercel.app/docs/preview#install) with `pnpm install --frozen-lockfile` and `pnpm build` at the repository root. Use the workspace packages when trying these examples.
 
----
+### Read the active context
 
-## 🔧 Usage
+Call this helper from a traced route. Express and Next.js create the AsyncLocalStorage context for you. Outside it, getTraceoraContext returns undefined and emitTraceEvent does nothing.
 
-> **Note:** You generally don't need this package directly unless you're building a custom backend integration (e.g., for Fastify, NestJS, tRPC) or emitting manual events.
-
-### Emit Custom Events
-
-If your app is already wrapped in a Traceora context (via `@traceora/express` or `@traceora/next`), you can emit custom events that appear in the frontend DevTools:
+**users.ts**
 
 ```ts
-import { emitTraceEvent } from "@traceora/node";
+import { emitTraceEvent, getTraceoraContext } from "@traceora/node";
 
-export async function processPayment() {
+export function usersLoaded(count: number) {
   emitTraceEvent({
-    type: "NETWORK_REQUEST",
-    source: "Stripe API",
-    metadata: {
-      action: "charge",
-      status: "success",
-    },
+    type: "STATE_CHANGE",
+    source: "Users loaded",
+    metadata: { count },
   });
+  return getTraceoraContext()?.traceId;
 }
 ```
 
-### Auto-Track Prisma
+### Measure Prisma queries
+
+With Prisma Client 5, extend the client once and use the extended instance in your handlers. Query arguments are excluded by default.
+
+**db.ts**
 
 ```ts
 import { PrismaClient } from "@prisma/client";
 import { traceoraPrismaExtension } from "@traceora/node";
 
-const prisma = new PrismaClient().$extends(traceoraPrismaExtension());
+export const prisma = new PrismaClient().$extends(traceoraPrismaExtension());
 ```
 
-### Auto-Track Mongoose
+### Measure Mongoose queries
+
+On Mongoose 8, register the plugin before model compilation. Run a query inside a traced handler and check for DATABASE_QUERY with a duration.
+
+**user.ts**
 
 ```ts
-import mongoose from "mongoose";
+import { Schema, model } from "mongoose";
 import { traceoraMongoosePlugin } from "@traceora/node";
 
-mongoose.plugin(traceoraMongoosePlugin);
+const schema = new Schema({ name: String });
+schema.plugin(traceoraMongoosePlugin);
+export const User = model("User", schema);
 ```
 
----
+> Leave captureQueryArgs off when working with real data. Raw arguments and database errors may contain sensitive values.
 
-## 🔗 Related Packages
+### Trace boundaries
 
-| Package                                                                | Role                                      |
-| ---------------------------------------------------------------------- | ----------------------------------------- |
-| [`@traceora/express`](https://www.npmjs.com/package/@traceora/express) | Express middleware that uses this package |
-| [`@traceora/next`](https://www.npmjs.com/package/@traceora/next)       | Next.js adapter that uses this package    |
+The context stores the latest 100 events. The default `serializeTraceEvents` header budget is 6,000 bytes. Keep event metadata small and exclude sensitive fields. If a query is missing, confirm the extended client or schema is used inside the active request before the response is sent.
 
----
+See the [Express middleware](https://traceora-web.vercel.app/docs/preview/express) or [Next.js integration](https://traceora-web.vercel.app/docs/preview/next).
 
-<div align="center">
-  <sub>Part of the <a href="https://github.com/zuhaib-dev/traceora">Traceora</a> ecosystem · Built by <a href="https://zuhaibrashid.com">Zuhaib Rashid</a></sub>
-</div>
+[Troubleshooting](https://traceora-web.vercel.app/docs/preview/troubleshooting) · [Version guide](https://traceora-web.vercel.app/docs/releases) · [MIT license](https://github.com/zuhaib-dev/traceora/blob/main/LICENSE) © [Zuhaib Rashid](https://zuhaibrashid.com)

@@ -1,108 +1,114 @@
-<div align="center">
-  <br/>
-  <img src="https://raw.githubusercontent.com/zuhaib-dev/traceora/main/logo.svg" alt="Traceora" width="64" height="64" />
-  <h1>@traceora/core</h1>
-  <p><strong>The framework-agnostic runtime diagnostics engine.</strong></p>
+# @traceora/core
 
-<a href="https://www.npmjs.com/package/@traceora/core"><img src="https://img.shields.io/npm/v/@traceora/core.svg?style=flat-square&color=099268" alt="npm" /></a>&ensp;
-<a href="https://www.npmjs.com/package/@traceora/core"><img src="https://img.shields.io/npm/dm/@traceora/core?style=flat-square&color=099268" alt="downloads" /></a>&ensp;
-<a href="https://github.com/zuhaib-dev/traceora/blob/main/LICENSE"><img src="https://img.shields.io/github/license/zuhaib-dev/traceora?style=flat-square&color=099268" alt="license" /></a>
-<br/><br/>
-</div>
+Create traces, collect events and instrument browser requests without a UI framework.
 
-> This package contains the core logic for the entire Traceora ecosystem. It is **completely framework-agnostic** — no React, no Express, no Next.js dependencies. Framework adapters build on top of it.
+[Package guide](https://traceora-web.vercel.app/docs/core) · [Source preview](https://traceora-web.vercel.app/docs/preview/core) · [GitHub](https://github.com/zuhaib-dev/traceora/tree/main/packages/core) · [Report an issue](https://github.com/zuhaib-dev/traceora/issues)
 
----
+## Install from npm
 
-## 📥 Installation
+Use the runtime directly in a browser or a Node.js app with Web Crypto.
 
 ```bash
-npm install @traceora/core
+npm install @traceora/core@0.5.0
 ```
 
----
+**v0.5.0** · Use `new EventEmitter(new EventStore(500))` to create a local timeline. In v0.5.0, only call `trace.fetch` with trusted URLs. [Follow the published guide](https://traceora-web.vercel.app/docs/core).
 
-## ✨ What's Inside
+## Work with v0.5.1 from source
 
-| Module                              | Description                                                                                       |
-| ----------------------------------- | ------------------------------------------------------------------------------------------------- |
-| **`EventStore`**                    | Bounded in-memory buffer that efficiently stores the last _N_ events.                             |
-| **`EventEmitter`**                  | Pub/sub system — every event gets a unique ID and a millisecond timestamp.                        |
-| **Trace handles**                   | Explicitly propagate a trace ID through `trace.fetch()` for correlated requests.                  |
-| **`setupNetworkInstrumentation()`** | Wraps `window.fetch` and `XMLHttpRequest` to capture request/response data and detect duplicates. |
-| **`setupErrorInstrumentation()`**   | Hooks `window.onerror` and `unhandledrejection` for automatic error capture.                      |
-| **`PerformanceMonitor`**            | Detects spam renders and rapidly repeating network requests.                                      |
+The examples below target the unpublished workspace. [Build it locally](https://traceora-web.vercel.app/docs/preview#install) with `pnpm install --frozen-lockfile` and `pnpm build` at the repository root. Use the workspace packages when trying these examples.
 
----
+### Create an event store
 
-## 🔧 Usage
+Pass a positive event limit to EventStore. When it fills, older entries drop out first. Use startTrace to group related work and subscribe to listen for new events.
 
-Most apps will use `@traceora/core` indirectly through `@traceora/react` or `@traceora/next`. But you can use it standalone in **any** JavaScript / TypeScript environment:
+**tracing.ts**
 
-```typescript
-import {
-  EventStore,
-  EventEmitter,
-  setupNetworkInstrumentation,
-  setupErrorInstrumentation,
-  PerformanceMonitor,
-} from "@traceora/core";
+```ts
+import { EventEmitter, EventStore } from "@traceora/core";
 
-// 1. Initialize storage + emitter
-const store = new EventStore();
-const emitter = new EventEmitter(store);
-
-// 2. Auto-intercept fetch & XHR
-setupNetworkInstrumentation(emitter);
-
-// 3. Auto-catch global errors
-setupErrorInstrumentation(emitter);
-
-// 4. Monitor for performance issues
-new PerformanceMonitor(emitter);
-
-// 5. Manually trace a flow
-const trace = emitter.startTrace("User_Login");
-await trace.fetch("/api/login", { method: "POST" });
+export const emitter = new EventEmitter(new EventStore(500));
+const stop = emitter.subscribe((event) => console.log(event.type));
+const trace = emitter.startTrace("Apply filters");
+trace.emit({ type: "STATE_CHANGE", source: "Filter changed" });
+const events = emitter.getAll();
+stop();
 ```
 
-With network instrumentation active, trace IDs propagate to same-origin requests and origins in `allowedTracingOrigins`. Ordinary requests are recorded as their own traces. Request bodies and headers are omitted unless explicitly enabled in the React provider configuration.
+### Instrument fetch and XMLHttpRequest
 
-## Diagnostic reports and state capture
+Call setupNetworkInstrumentation once in the browser and dispose it when the app unmounts. Skip this step when a React provider already owns instrumentation.
+
+**browser.ts**
+
+```ts
+import { setupNetworkInstrumentation } from "@traceora/core";
+import { emitter } from "./tracing";
+
+const stop = setupNetworkInstrumentation(emitter);
+try {
+  await emitter.startTrace("Refresh").fetch("/api/users");
+} finally {
+  stop?.();
+}
+```
+
+### Event API
+
+Compare the traceId on the interaction and state events to verify the connection.
+
+| Name                          | Details                                                                                      |
+| ----------------------------- | -------------------------------------------------------------------------------------------- |
+| `emit(event)`                 | Adds a type, source and optional metadata to the timeline with an ID and timestamp.          |
+| `startTrace(name, metadata?)` | Returns traceId, emit and fetch. Pass the handle into async work to keep requests connected. |
+| `getAll() / clear()`          | Read the current events or empty the store. Clear also signals subscribers.                  |
+| `subscribe(listener)`         | Returns an unsubscribe function. Dispose subscriptions during teardown.                      |
+
+### Connect a separate API origin
+
+For a separate API configure trusted origins in browser instrumentation and CORS on the server.
+
+```ts
+const stop = setupNetworkInstrumentation(emitter, {
+  allowedTracingOrigins: ["http://localhost:4000"],
+});
+```
+
+| Name                            | Details                                                             |
+| ------------------------------- | ------------------------------------------------------------------- |
+| `Access-Control-Allow-Origin`   | http://localhost:5173                                               |
+| `Access-Control-Allow-Headers`  | Include X-Traceora-TraceId and the other headers your request uses. |
+| `Access-Control-Expose-Headers` | Include X-Traceora-Events so browser code can read the response.    |
+
+> Use exact trusted origins. When network instrumentation is connected, trace.fetch respects the provider rules.
+
+### Create a diagnostic report
+
+Pass events from your emitter. This example keeps the most recent 100 entries and adds a custom redaction key. Use parseDiagnosticReport to validate the file before inspecting events.
+
+**report.ts**
 
 ```ts
 import {
   createDiagnosticReport,
   parseDiagnosticReport,
-  instrumentStore,
+  type EventEmitter,
 } from "@traceora/core";
 
-const report = createDiagnosticReport(emitter.getAll());
-const restored = parseDiagnosticReport(JSON.stringify(report));
-const stop = instrumentStore(applicationStore, emitter, {
-  name: "app-store",
-  redactPaths: ["auth.token", "profile.email"],
-});
+export function snapshot(emitter: EventEmitter) {
+  const report = createDiagnosticReport(emitter.getAll(), {
+    maxEvents: 100,
+    redactKeys: ["customerName"],
+  });
+  return parseDiagnosticReport(JSON.stringify(report));
+}
 ```
 
-Reports are limited to 2 MiB and 5,000 events. Review captured fields before sharing. Reports use the `traceora-report` version 1 JSON envelope and are re-sanitized at export/import boundaries. Store instrumentation accepts a `getState`/`subscribe` store interface, so Redux, Zustand, and custom stores can be connected without adding framework dependencies. Configure `redactPaths` for application-specific sensitive fields.
+### More instrumentation
 
-## Performance analysis and OpenTelemetry
+- Use `setupErrorInstrumentation`, `setupConsoleInstrumentation`, `setupRouterInstrumentation` or `setupWebVitals` in a browser. Dispose each listener on teardown.
+- [Select state snapshots](https://traceora-web.vercel.app/docs/preview/state) with `instrumentStore` and omit sensitive paths.
+- Use `analyzeTracePerformance` to find slow events, then [convert events to OpenTelemetry spans](https://traceora-web.vercel.app/docs/preview/performance).
+- [Review JSON reports](https://traceora-web.vercel.app/docs/preview/reports) before sharing. Imports accept version 1 of the report format, up to 2 MiB and 5,000 events.
 
-`analyzeTracePerformance(events)` returns explainable findings with event IDs for slow network/database operations, long renders, and repeated renders. The React provider also records committed subtree render durations. Use `toOpenTelemetrySpans()` to convert Traceora events to span data, `fromOpenTelemetrySpans()` to import span data, or `attachOpenTelemetryExporter()` to batch events into a host-provided OpenTelemetry sink.
-
----
-
-## 🔗 Related Packages
-
-| Package                                                                        | Role                                                                |
-| ------------------------------------------------------------------------------ | ------------------------------------------------------------------- |
-| [`@traceora/react`](https://www.npmjs.com/package/@traceora/react)             | React bindings & DevTools UI                                        |
-| [`@traceora/vite-plugin`](https://www.npmjs.com/package/@traceora/vite-plugin) | Development instrumentation for supported named function components |
-| [`@traceora/next`](https://www.npmjs.com/package/@traceora/next)               | Next.js App Router integration                                      |
-
----
-
-<div align="center">
-  <sub>Part of the <a href="https://github.com/zuhaib-dev/traceora">Traceora</a> ecosystem · Built by <a href="https://zuhaibrashid.com">Zuhaib Rashid</a></sub>
-</div>
+[Troubleshooting](https://traceora-web.vercel.app/docs/preview/troubleshooting) · [Version guide](https://traceora-web.vercel.app/docs/releases) · [MIT license](https://github.com/zuhaib-dev/traceora/blob/main/LICENSE) © [Zuhaib Rashid](https://zuhaibrashid.com)

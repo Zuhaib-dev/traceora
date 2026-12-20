@@ -1,102 +1,111 @@
-<div align="center">
-  <br/>
-  <img src="https://raw.githubusercontent.com/zuhaib-dev/traceora/main/logo.svg" alt="Traceora" width="64" height="64" />
-  <h1>@traceora/react</h1>
-  <p><strong>React bindings, Context Providers & DevTools UI for Traceora.</strong></p>
+# @traceora/react
 
-<a href="https://www.npmjs.com/package/@traceora/react"><img src="https://img.shields.io/npm/v/@traceora/react.svg?style=flat-square&color=099268" alt="npm" /></a>&ensp;
-<a href="https://www.npmjs.com/package/@traceora/react"><img src="https://img.shields.io/npm/dm/@traceora/react?style=flat-square&color=099268" alt="downloads" /></a>&ensp;
-<a href="https://github.com/zuhaib-dev/traceora/blob/main/LICENSE"><img src="https://img.shields.io/github/license/zuhaib-dev/traceora?style=flat-square&color=099268" alt="license" /></a>
-<br/><br/>
-</div>
+Capture component activity, browser errors and network requests with a single provider in React 18 or 19.
 
-> Connects React's lifecycle, your network requests, and unhandled errors into a local event timeline — with a beautiful floating DevTools overlay.
+[Package guide](https://traceora-web.vercel.app/docs/react) · [Source preview](https://traceora-web.vercel.app/docs/preview/react) · [GitHub](https://github.com/zuhaib-dev/traceora/tree/main/packages/react) · [Report an issue](https://github.com/zuhaib-dev/traceora/issues)
 
----
+## Install from npm
 
-## 📥 Installation
+Start with a Vite app running React and React DOM 18 or 19. Install both packages from the app directory.
 
 ```bash
-npm install @traceora/react @traceora/core
+npm install @traceora/core@0.5.0 @traceora/react@0.5.0
 ```
 
-> **Tip:** Also install [`@traceora/vite-plugin`](https://www.npmjs.com/package/@traceora/vite-plugin) to instrument named function components with block bodies.
+**v0.5.0** · Wrap your root in `<TraceoraProvider>` and read `useTraceora().getAll()` in a component. Mounting the old panel can cause repeated renders. [Follow the published guide](https://traceora-web.vercel.app/docs/react).
 
----
+## Work with v0.5.1 from source
 
-## ✨ Exports
+The examples below target the unpublished workspace. [Build it locally](https://traceora-web.vercel.app/docs/preview#install) with `pnpm install --frozen-lockfile` and `pnpm build` at the repository root. Use the workspace packages when trying these examples.
 
-| Export                    | Type      | Description                                                                                                                      |
-| ------------------------- | --------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| `<TraceoraProvider>`      | Component | Initializes the core engine, instruments `fetch`/`XHR`/History API, catches errors, shares the `EventEmitter` via React Context. |
-| `<TraceoraErrorBoundary>` | Component | Intercepts React render crashes → logs them to the timeline → shows a fallback UI.                                               |
-| `<TraceoraDevtools />`    | Component | Floating, real-time visual timeline for development. Drop it in and go.                                                          |
-| `useTrace()`              | Hook      | Start an interaction trace. Its `fetch()` method propagates the trace ID to a request.                                           |
-| `useComponentTrace()`     | Hook      | Tracks component mount & render. The Vite plugin injects it into supported named function components.                            |
+### Wrap your app
 
----
+Mount the provider above your router so it stays active when you change pages. The error boundary catches render failures.
 
-## 🔧 Usage
-
-### 1. Wrap your application
+**src/main.tsx**
 
 ```tsx
+import { createRoot } from "react-dom/client";
 import { TraceoraProvider, TraceoraErrorBoundary } from "@traceora/react";
+import App from "./App";
 
-function App() {
-  return (
-    <TraceoraProvider config={{ devtools: true, storageKey: "my-app" }}>
-      <TraceoraErrorBoundary>
-        <YourApp />
-      </TraceoraErrorBoundary>
-    </TraceoraProvider>
-  );
-}
+createRoot(document.getElementById("root")!).render(
+  <TraceoraProvider config={{ devtools: true, storageKey: "my-app" }}>
+    <TraceoraErrorBoundary>
+      <App />
+    </TraceoraErrorBoundary>
+  </TraceoraProvider>,
+);
 ```
 
-Mount the provider once above your router. The panel sits outside the app profiler and error boundary. Existing `<TraceoraDevtools />` components register the same panel for the lifetime of the provider. Use `devtools: true` if an initial render can fail before registration.
+### Trace a button click
 
-The open state, position, expanded view and filter survive navigation and reloads in the same tab. **Preserve log** saves up to 200 recent event summaries in session storage. They contain labels, URL paths and timing information. Keep sensitive values out of labels and paths. Request payloads, headers, state snapshots, stack traces and console messages stay out of the saved summaries. **Clear history** removes both saved and live events. Set `persistHistory: false` to force memory-only event capture. Use a distinct `storageKey` for each project on a shared origin.
+Render this button in App. Replace /api/users with a GET endpoint in your app. The click, request and status update share one trace ID.
 
-Select a trace to inspect its waterfall. **Pause** freezes the view while capture continues. **Mock** matches fetch by HTTP method, origin and path, ignoring the query string. Mocks expire on page reload. Replay requires opt-in body capture, a complete same-origin request and confirmation. Browser credentials may be sent again. Custom request headers are not replayed.
-
-### 2. Trace interactions manually
+**src/LoadUsers.tsx**
 
 ```tsx
 import { useTrace } from "@traceora/react";
 
-export function UserProfile() {
+export function LoadUsers() {
   const startTrace = useTrace();
 
-  const handleSave = () => {
-    // Links this click + any subsequent API calls under one Trace ID
-    const trace = startTrace("Save_Profile");
+  async function load() {
+    const trace = startTrace("Load users");
+    const response = await trace.fetch("/api/users");
+    trace.emit({
+      type: "STATE_CHANGE",
+      source: "Users request finished",
+      metadata: { status: response.status },
+    });
+  }
 
-    // Use the trace handle to correlate this request with the interaction.
-    void trace.fetch("/api/save", { method: "POST" });
-  };
-
-  return <button onClick={handleSave}>Save</button>;
+  return <button onClick={load}>Load users</button>;
 }
 ```
 
-Instrumentation is enabled in development by default. Set `config={{ enabled: true }}` to opt in elsewhere. Event history is capped at 1,000 by default. Request bodies and headers are excluded unless `captureRequestBodies` or `captureRequestHeaders` is enabled; inspect captured data carefully before enabling either option.
+### Track a component
 
-The provider records React subtree commit durations. The **Perf** filter displays evidence-based suggestions for slow renders, requests, and database queries, with links to the captured events. The export button creates a sanitized, versioned diagnostic report; use **Open report** to inspect one offline. Reports may still include application-specific metadata, so review before sharing.
+Call useComponentTrace at the top of a component for mount, render and unmount events. Skip the manual hook on components already instrumented by Vite. Use useTraceora to access the provider’s emitter.
 
----
+**UserCount.tsx**
 
-## 🔗 Related Packages
+```tsx
+import { useComponentTrace } from "@traceora/react";
 
-| Package                                                                        | Role                                                                |
-| ------------------------------------------------------------------------------ | ------------------------------------------------------------------- |
-| [`@traceora/core`](https://www.npmjs.com/package/@traceora/core)               | The underlying event engine                                         |
-| [`@traceora/vite-plugin`](https://www.npmjs.com/package/@traceora/vite-plugin) | Development instrumentation for supported named function components |
-| [`@traceora/next`](https://www.npmjs.com/package/@traceora/next)               | Next.js-specific integration                                        |
-| [`@traceora/playwright`](https://www.npmjs.com/package/@traceora/playwright)   | Attach sanitized diagnostic reports to Playwright tests             |
+export function UserCount({ count }: { count: number }) {
+  useComponentTrace("UserCount");
+  return <output>{count} users</output>;
+}
+```
 
----
+### Provider configuration
 
-<div align="center">
-  <sub>Part of the <a href="https://github.com/zuhaib-dev/traceora">Traceora</a> ecosystem · Built by <a href="https://zuhaibrashid.com">Zuhaib Rashid</a></sub>
-</div>
+Pass these options through the config prop. Keep sensitive data out of event names and metadata.
+
+| Name                    | Details                                                                                                                          |
+| ----------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| `enabled`               | Browser instrumentation defaults to development. Enable explicitly for a dedicated test build.                                   |
+| `maxEvents`             | Live event limit. Defaults to 1,000.                                                                                             |
+| `allowedTracingOrigins` | Add trusted origins for automatic trace headers. Same-origin requests are included.                                              |
+| `captureRequestBodies`  | Off by default. Opt in only with test data.                                                                                      |
+| `captureRequestHeaders` | Off by default. Captured headers can contain credentials.                                                                        |
+| `devtools`              | Set true to render the panel outside the profiled tree. The older TraceoraDevtools child also works when this option is omitted. |
+| `storageKey`            | Namespace tab preferences and history by project. Defaults to default.                                                           |
+| `persistHistory`        | Set false to disable session history. The live timeline remains available.                                                       |
+
+### Inspect the timeline
+
+Start your development server, open the app and click Load users. Open the floating Traceora button and select the request. Check its status, duration and trace ID. A 404 still records a response. Check the endpoint if you expected a 200.
+
+> For server events, add the Express middleware or wrap a Next.js Route Handler. A browser request alone only shows the client side.
+
+### Keep the panel open
+
+Keep one provider mounted across routes. Use a separate `storageKey` for each project sharing an origin. The panel remembers its position, filter and open state in the same tab. **Preserve log** saves up to 200 recent event summaries. Turn it off or set `persistHistory: false` for memory-only events. **Clear history** removes live and saved entries.
+
+Headers, request bodies, state snapshots and stack traces stay out of saved summaries. Paths and labels can still contain personal details. Review reports before sharing.
+
+See the [panel walkthrough](https://traceora-web.vercel.app/docs/preview/devtools), [editor setup](https://traceora-web.vercel.app/docs/preview/vite-plugin) and [store integration](https://traceora-web.vercel.app/docs/preview/state).
+
+[Troubleshooting](https://traceora-web.vercel.app/docs/preview/troubleshooting) · [Version guide](https://traceora-web.vercel.app/docs/releases) · [MIT license](https://github.com/zuhaib-dev/traceora/blob/main/LICENSE) © [Zuhaib Rashid](https://zuhaibrashid.com)

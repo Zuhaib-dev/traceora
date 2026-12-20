@@ -1,6 +1,6 @@
-@import 'tailwindcss';
-@import 'tw-animate-css';
-@import 'shadcn/tailwind.css';
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
 
 @custom-variant dark (&:is(.dark *));
 
@@ -116,77 +116,34 @@
   --sidebar-ring: oklch(0.556 0 0);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root:not(.light) {
-    color-scheme: dark;
-    --background: oklch(0.145 0 0);
-    --foreground: oklch(0.985 0 0);
-    --card: oklch(0.205 0 0);
-    --card-foreground: oklch(0.985 0 0);
-    --popover: oklch(0.205 0 0);
-    --popover-foreground: oklch(0.985 0 0);
-    --primary: oklch(0.922 0 0);
-    --primary-foreground: oklch(0.205 0 0);
-    --secondary: oklch(0.269 0 0);
-    --secondary-foreground: oklch(0.985 0 0);
-    --muted: oklch(0.269 0 0);
-    --muted-foreground: oklch(0.708 0 0);
-    --accent: oklch(0.269 0 0);
-    --accent-foreground: oklch(0.985 0 0);
-    --destructive: oklch(0.704 0.191 22.216);
-    --border: oklch(1 0 0 / 10%);
-    --input: oklch(1 0 0 / 15%);
-    --ring: oklch(0.556 0 0);
-    --chart-1: oklch(0.87 0 0);
-    --chart-2: oklch(0.556 0 0);
-    --chart-3: oklch(0.439 0 0);
-    --chart-4: oklch(0.371 0 0);
-    --chart-5: oklch(0.269 0 0);
-    --sidebar: oklch(0.205 0 0);
-    --sidebar-foreground: oklch(0.985 0 0);
-    --sidebar-primary: oklch(0.488 0.243 264.376);
-    --sidebar-primary-foreground: oklch(0.985 0 0);
-    --sidebar-accent: oklch(0.269 0 0);
-    --sidebar-accent-foreground: oklch(0.985 0 0);
-    --sidebar-border: oklch(1 0 0 / 10%);
-    --sidebar-ring: oklch(0.556 0 0);
+:root.dark {
+  --primary: #62e0b8;
+  --primary-foreground: #06271b;
+  --background: #0d1012;
+  --foreground: #f1f5f4;
+  --muted-foreground: #a7b4ba;
+  --card: #151a1d;
+  --border: #282f32;
+}
+body {
+  font-family:
+    system-ui,
+    -apple-system,
+    "Segoe UI",
+    sans-serif;
+}
+.grid-bg {
+  background-image:
+    linear-gradient(#92eac50c 1px, transparent 1px),
+    linear-gradient(90deg, #92eac50c 1px, transparent 1px);
+  background-size: 54px 54px;
+  mask-image: linear-gradient(black, transparent);
+}
+@media (prefers-reduced-motion: reduce) {
+  .animate-pulse {
+    animation: none;
   }
 }
-
-@keyframes trace-packet {
-  0% { top: 18%; opacity: 0; }
-  12% { opacity: 1; }
-  88% { opacity: 1; }
-  100% { top: 82%; opacity: 0; }
-}
-
-.trace-packet {
-  animation: trace-packet 2.8s ease-in-out infinite;
-}
-
-.trace-node {
-  display: flex;
-  align-items: center;
-  gap: 0.65rem;
-  border: 1px solid color-mix(in oklab, var(--primary) 18%, transparent);
-  border-radius: 0.65rem;
-  background: color-mix(in oklab, var(--card) 72%, transparent);
-  padding: 0.65rem 0.75rem;
-  color: var(--muted-foreground);
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 0.6875rem;
-  transition: border-color 180ms ease, transform 180ms ease;
-}
-
-.trace-node:hover {
-  border-color: color-mix(in oklab, var(--primary) 55%, transparent);
-  transform: translateX(3px);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .trace-packet { animation: none; }
-}
-
 @layer base {
   * {
     @apply border-border outline-ring/50;

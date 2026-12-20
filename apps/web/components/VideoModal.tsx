@@ -1,120 +1,124 @@
-'use client'
+"use client";
 
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from "react";
 import {
   Check,
   Copy,
   Download,
   ExternalLink,
   Maximize,
-  RotateCcw,
-  Sparkles,
   Volume2,
   VolumeX,
   X,
-} from 'lucide-react'
+} from "lucide-react";
 
 interface VideoModalProps {
-  isOpen: boolean
-  onClose: () => void
+  isOpen: boolean;
+  onClose: () => void;
 }
 
 const CHAPTERS = [
-  { label: '0:00 Hook & Meme', time: 0 },
-  { label: '0:03 Logo Reveal', time: 3.2 },
-  { label: '0:07 10s Install', time: 6.8 },
-  { label: '0:11 Features', time: 10.5 },
-  { label: '0:15 God View', time: 14.8 },
-  { label: '0:18 Zuhaib Rashid', time: 18.2 },
-]
+  { label: "0:00 Hook & Meme", time: 0 },
+  { label: "0:03 Logo Reveal", time: 3.2 },
+  { label: "0:07 10s Install", time: 6.8 },
+  { label: "0:11 Features", time: 10.5 },
+  { label: "0:15 God View", time: 14.8 },
+  { label: "0:18 Zuhaib Rashid", time: 18.2 },
+];
 
 export function VideoModal({ isOpen, onClose }: VideoModalProps) {
-  const videoRef = useRef<HTMLVideoElement>(null)
-  const [playbackRate, setPlaybackRate] = useState<number>(1)
-  const [isMuted, setIsMuted] = useState(false)
-  const [copied, setCopied] = useState(false)
-  const [currentTime, setCurrentTime] = useState(0)
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const [playbackRate, setPlaybackRate] = useState<number>(1);
+  const [isMuted, setIsMuted] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const [currentTime, setCurrentTime] = useState(0);
 
   // Handle ESC key to close
   useEffect(() => {
-    if (!isOpen) return
+    if (!isOpen) return;
 
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        onClose()
+      if (e.key === "Escape") {
+        onClose();
       }
-    }
+    };
 
     // Lock body scroll
-    const originalOverflow = document.body.style.overflow
-    document.body.style.overflow = 'hidden'
-    window.addEventListener('keydown', handleKeyDown)
+    const originalOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    window.addEventListener("keydown", handleKeyDown);
 
     return () => {
-      document.body.style.overflow = originalOverflow
-      window.removeEventListener('keydown', handleKeyDown)
-    }
-  }, [isOpen, onClose])
+      document.body.style.overflow = originalOverflow;
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [isOpen, onClose]);
 
   // Reset & autoplay when modal opens, pause when closes
   useEffect(() => {
     if (isOpen) {
       if (videoRef.current) {
-        videoRef.current.currentTime = 0
-        videoRef.current.playbackRate = playbackRate
+        videoRef.current.currentTime = 0;
+        videoRef.current.playbackRate = playbackRate;
         videoRef.current.play().catch(() => {
           // Autoplay policy might require mute on some browsers
           if (videoRef.current) {
-            videoRef.current.muted = true
-            setIsMuted(true)
-            videoRef.current.play().catch(() => {})
+            videoRef.current.muted = true;
+            setIsMuted(true);
+            videoRef.current.play().catch(() => {});
           }
-        })
+        });
       }
     } else {
       if (videoRef.current) {
-        videoRef.current.pause()
+        videoRef.current.pause();
       }
     }
-  }, [isOpen])
+  }, [isOpen]);
 
   const handleRateChange = (rate: number) => {
-    setPlaybackRate(rate)
+    setPlaybackRate(rate);
     if (videoRef.current) {
-      videoRef.current.playbackRate = rate
+      videoRef.current.playbackRate = rate;
     }
-  }
+  };
 
   const toggleMute = () => {
     if (videoRef.current) {
-      const nextMuted = !videoRef.current.muted
-      videoRef.current.muted = nextMuted
-      setIsMuted(nextMuted)
+      const nextMuted = !videoRef.current.muted;
+      videoRef.current.muted = nextMuted;
+      setIsMuted(nextMuted);
     }
-  }
+  };
 
   const seekTo = (seconds: number) => {
     if (videoRef.current) {
-      videoRef.current.currentTime = seconds
-      videoRef.current.play().catch(() => {})
+      videoRef.current.currentTime = seconds;
+      videoRef.current.play().catch(() => {});
     }
-  }
+  };
 
   const handleFullscreen = () => {
     if (videoRef.current) {
       if (videoRef.current.requestFullscreen) {
-        videoRef.current.requestFullscreen()
+        videoRef.current.requestFullscreen();
       }
     }
-  }
+  };
 
   const copyInstallCmd = async () => {
-    await navigator.clipboard?.writeText('npm i @traceora/react @traceora/core')
-    setCopied(true)
-    setTimeout(() => setCopied(false), 2000)
-  }
+    try {
+      await navigator.clipboard.writeText(
+        "npm i @traceora/react @traceora/core",
+      );
+    } catch {
+      return;
+    }
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
+  };
 
-  if (!isOpen) return null
+  if (!isOpen) return null;
 
   return (
     <div
@@ -130,7 +134,7 @@ export function VideoModal({ isOpen, onClose }: VideoModalProps) {
       />
 
       {/* Modal Dialog */}
-      <div className="relative z-10 w-full max-w-5xl overflow-hidden rounded-2xl border border-white/10 bg-[#0b0f12] shadow-2xl shadow-primary/10 flex flex-col max-h-[92vh]">
+      <div className="relative z-10 w-full max-w-5xl overflow-hidden rounded-2xl border border-white/10 bg-[#0b0f12] shadow-2xl shadow-primary/10 flex flex-col max-h-[92dvh] overflow-y-auto">
         {/* Header */}
         <div className="flex items-center justify-between border-b border-white/8 px-4 sm:px-6 py-3.5 bg-black/40">
           <div className="flex items-center gap-3">
@@ -138,8 +142,8 @@ export function VideoModal({ isOpen, onClose }: VideoModalProps) {
             <div>
               <h3 className="text-sm font-semibold tracking-tight text-white flex items-center gap-2">
                 Traceora Showcase
-                <span className="rounded-full bg-primary/15 px-2 py-0.5 text-[10px] font-mono text-primary border border-primary/25">
-                  v0.2.0 • 22s
+                <span className="hidden sm:inline rounded-full bg-primary/15 px-2 py-0.5 text-[10px] font-mono text-primary border border-primary/25">
+                  22s demo
                 </span>
               </h3>
             </div>
@@ -154,8 +158,8 @@ export function VideoModal({ isOpen, onClose }: VideoModalProps) {
                   onClick={() => handleRateChange(rate)}
                   className={`rounded-md px-2 py-1 font-mono text-[11px] transition-colors ${
                     playbackRate === rate
-                      ? 'bg-primary text-black font-semibold'
-                      : 'hover:text-white'
+                      ? "bg-primary text-black font-semibold"
+                      : "hover:text-white"
                   }`}
                 >
                   {rate}x
@@ -180,22 +184,25 @@ export function VideoModal({ isOpen, onClose }: VideoModalProps) {
               className="flex items-center gap-1.5 rounded-lg border border-white/10 bg-white/5 px-2.5 py-1.5 text-xs text-muted-foreground transition-colors hover:bg-white/10 hover:text-white"
               aria-label="Close modal"
             >
-              <span className="hidden sm:inline font-mono text-[10px] text-muted-foreground">ESC</span>
+              <span className="hidden sm:inline font-mono text-[10px] text-muted-foreground">
+                ESC
+              </span>
               <X className="size-4" />
             </button>
           </div>
         </div>
 
         {/* Video Player Container */}
-        <div className="relative aspect-video w-full bg-black overflow-hidden flex items-center justify-center">
+        <div className="relative shrink-0 aspect-video w-full bg-black overflow-hidden flex items-center justify-center">
           <video
             ref={videoRef}
             src="/traceora-showcase.mp4"
-            poster="/og.jpg"
+            poster="/og.png"
             controls
             playsInline
             onTimeUpdate={() => {
-              if (videoRef.current) setCurrentTime(videoRef.current.currentTime)
+              if (videoRef.current)
+                setCurrentTime(videoRef.current.currentTime);
             }}
             className="w-full h-full object-contain"
           />
@@ -205,9 +212,13 @@ export function VideoModal({ isOpen, onClose }: VideoModalProps) {
             <button
               onClick={toggleMute}
               className="rounded-full bg-black/60 backdrop-blur-md p-2 text-white/80 hover:text-white border border-white/10 hover:bg-black/80 transition-colors"
-              title={isMuted ? 'Unmute' : 'Mute'}
+              title={isMuted ? "Unmute" : "Mute"}
             >
-              {isMuted ? <VolumeX className="size-4" /> : <Volume2 className="size-4" />}
+              {isMuted ? (
+                <VolumeX className="size-4" />
+              ) : (
+                <Volume2 className="size-4" />
+              )}
             </button>
             <button
               onClick={handleFullscreen}
@@ -226,21 +237,22 @@ export function VideoModal({ isOpen, onClose }: VideoModalProps) {
               Scenes:
             </span>
             {CHAPTERS.map((ch, idx) => {
-              const nextTime = idx < CHAPTERS.length - 1 ? CHAPTERS[idx + 1].time : 23
-              const isActive = currentTime >= ch.time && currentTime < nextTime
+              const nextTime =
+                idx < CHAPTERS.length - 1 ? CHAPTERS[idx + 1].time : 23;
+              const isActive = currentTime >= ch.time && currentTime < nextTime;
               return (
                 <button
                   key={ch.label}
                   onClick={() => seekTo(ch.time)}
                   className={`rounded-lg px-2.5 py-1 text-xs font-mono transition-all ${
                     isActive
-                      ? 'bg-primary/20 text-primary border border-primary/40 font-semibold'
-                      : 'bg-white/5 text-muted-foreground hover:bg-white/10 hover:text-white border border-white/5'
+                      ? "bg-primary/20 text-primary border border-primary/40 font-semibold"
+                      : "bg-white/5 text-muted-foreground hover:bg-white/10 hover:text-white border border-white/5"
                   }`}
                 >
                   {ch.label}
                 </button>
-              )
+              );
             })}
           </div>
         </div>
@@ -255,10 +267,17 @@ export function VideoModal({ isOpen, onClose }: VideoModalProps) {
             <button
               onClick={copyInstallCmd}
               className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-white/5 px-2.5 py-1.5 text-xs text-muted-foreground transition-colors hover:text-white"
+              aria-label="Copy install command"
               title="Copy install command"
             >
-              {copied ? <Check className="size-3.5 text-primary" /> : <Copy className="size-3.5" />}
-              <span className="hidden sm:inline text-[11px]">{copied ? 'Copied!' : 'Copy'}</span>
+              {copied ? (
+                <Check className="size-3.5 text-primary" />
+              ) : (
+                <Copy className="size-3.5" />
+              )}
+              <span className="hidden sm:inline text-[11px]">
+                {copied ? "Copied!" : "Copy"}
+              </span>
             </button>
           </div>
 
@@ -276,5 +295,5 @@ export function VideoModal({ isOpen, onClose }: VideoModalProps) {
         </div>
       </div>
     </div>
-  )
+  );
 }

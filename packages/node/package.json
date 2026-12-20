@@ -68,7 +68,7 @@
   "bugs": {
     "url": "https://github.com/zuhaib-dev/traceora/issues"
   },
-  "homepage": "https://traceora-web.vercel.app/",
+  "homepage": "https://traceora-web.vercel.app/docs/node",
   "license": "MIT",
   "sideEffects": false
 }

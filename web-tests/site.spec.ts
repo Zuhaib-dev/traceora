@@ -1,0 +1,301 @@
+import { readFileSync, existsSync } from "node:fs";
+import { dirname, resolve } from "node:path";
+import ts from "typescript";
+import { test, expect } from "@playwright/test";
+import { catalog } from "../apps/web/app/docs/catalog";
+import {
+  published,
+  previewVersion,
+  site,
+  url,
+  packages,
+} from "../apps/web/app/docs/releases";
+
+test("sitemap lists every public page with unique search and sharing metadata", async ({
+  request,
+}) => {
+  const paths = [
+    "/",
+    "/features",
+    "/blogs",
+    ...catalog(false).map((t) => url(t.slug)),
+  ];
+  const xml = await (await request.get("/sitemap.xml")).text();
+  expect(
+    [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]).sort(),
+  ).toEqual(paths.map((p) => site + p).sort());
+  expect(await (await request.get("/robots.txt")).text()).toContain(
+    "Sitemap: " + site + "/sitemap.xml",
+  );
+  const titles = new Set<string>();
+  const pages = new Map<string, string>();
+  for (const path of [
+    ...paths,
+    ...catalog(true).map((t) => url(t.slug, true)),
+  ]) {
+    const res = await request.get(path);
+    expect(res.status(), path).toBe(200);
+    const html = await res.text();
+    pages.set(path, html);
+    expect(html).toContain('property="og:image" content="' + site + '/og.png"');
+    const canonical = html.match(/rel="canonical" href="([^"]+)"/)?.[1];
+    const shared = html.match(/property="og:url" content="([^"]+)"/)?.[1];
+    expect(new URL(canonical!).href).toBe(site + path);
+    expect(new URL(shared!).href).toBe(site + path);
+    expect(html).toContain('name="twitter:card" content="summary_large_image"');
+    expect(html).toMatch(/name="description" content="[^"]+"/);
+    expect(html.match(/<h1[ >]/g)?.length).toBe(1);
+    expect(html.includes('name="robots" content="noindex')).toBe(
+      path.startsWith("/docs/preview"),
+    );
+    const title = html.match(/<title>([^<]+)<\/title>/)?.[1];
+    expect(title).toContain("Traceora");
+    titles.add(title!);
+    if (path.startsWith("/docs")) {
+      expect(html).toContain('"@type":"TechArticle"');
+      for (const anchor of html.matchAll(/href="#([^"]+)"/g))
+        expect(html, path).toContain('id="' + anchor[1] + '"');
+    }
+  }
+  for (const [path, html] of pages) {
+    for (const [, href] of html.matchAll(/<a [^>]*?href="([^"]*)"/g)) {
+      const link = new URL(href, site + path);
+      if (link.origin !== site) continue;
+      expect(pages.has(link.pathname), path + " links to " + href).toBeTruthy();
+      if (link.hash)
+        expect(
+          pages.get(link.pathname)?.includes('id="' + link.hash.slice(1) + '"'),
+          path + " links to " + href,
+        ).toBeTruthy();
+    }
+  }
+  for (const image of ["/og.png", "/og.jpg", "/opengraph-image.jpg"]) {
+    const res = await request.get(image);
+    expect(res.ok()).toBeTruthy();
+    expect(res.headers()["content-type"]).toContain("image/png");
+  }
+  expect(titles.size).toBe(paths.length + catalog(true).length);
+  expect((await request.get("/docs/missing")).status()).toBe(404);
+});
+
+test("all packages have versioned, searchable instructions and no preview install commands", async ({
+  request,
+}) => {
+  for (const preview of [false, true]) {
+    const index = await (
+      await request.get("/search/" + (preview ? "preview" : "stable"))
+    ).json();
+    for (const pkg of packages) {
+      const topic = catalog(preview).find((t) => t.slug === pkg.slug)!;
+      expect(index).toContainEqual(
+        expect.objectContaining({ href: url(pkg.slug, preview) }),
+      );
+      expect(pkg.version).toEqual(previewVersion);
+      if (preview) expect(topic.sections[0].install).toBeUndefined();
+      else
+        expect(topic.sections[0].install).toContain(pkg.name + "@" + published);
+    }
+  }
+});
+
+test("quickstart copies the selected command and switches versions in place", async ({
+  page,
+  context,
+}) => {
+  await context.grantPermissions(["clipboard-write", "clipboard-read"]);
+  await page.goto("/docs");
+  await page.getByRole("button", { name: "pnpm", exact: true }).click();
+  await page
+    .locator(".install")
+    .getByRole("button", { name: "Copy code" })
+    .click();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
+    "pnpm add @traceora/core@" + published + " @traceora/react@" + published,
+  );
+  await page
+    .locator(".docs-sidebar")
+    .getByRole("link", { name: "React", exact: true })
+    .click();
+  await expect(page.locator(".install code")).toHaveText(/pnpm add/);
+  await page.locator("#provider h2 a").click();
+  await page.locator(".doc-versions summary").click();
+  await page
+    .locator(".doc-versions")
+    .getByText(/preview/)
+    .click();
+  await expect(page).toHaveURL(/docs\/preview\/react#provider$/);
+  await expect(page.locator("#provider code")).toContainText("devtools: true");
+  await page.getByRole("button", { name: "Use light theme" }).click();
+  await page.reload();
+  await expect(page.locator(".docs")).toHaveClass(/docs-light/);
+});
+
+test("search is deferred and keyboard navigation opens the right section", async ({
+  page,
+}) => {
+  const requests: string[] = [];
+  page.on("request", (r) => requests.push(r.url()));
+  await page.goto("/docs");
+  await expect(page.locator("h1")).toHaveText("Quickstart");
+  expect(requests.some((r) => r.includes("/search/"))).toBeFalsy();
+  await page.keyboard.press("Control+k");
+  const input = page.getByRole("combobox");
+  await input.fill("open in editor");
+  await expect(page.getByRole("option").first()).toContainText(
+    "Open in editor",
+  );
+  await input.press("ArrowDown");
+  await expect(input).toHaveAttribute("aria-activedescendant", "result-1");
+  await input.press("ArrowUp");
+  await input.press("Enter");
+  await expect(page).toHaveURL(/docs\/vite-plugin#editor$/);
+  await expect(page.locator("#editor h2")).toBeInViewport();
+  await page.getByRole("button", { name: "Search documentation" }).click();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+});
+
+test("desktop and phone layouts fit, with working navigation and deferred video", async ({
+  page,
+}, info) => {
+  const requests: string[] = [];
+  page.on("request", (r) => requests.push(r.url()));
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  for (const width of [1360, 768, 375, 320]) {
+    await page.setViewportSize({ width, height: 900 });
+    for (const path of [
+      "/",
+      "/features",
+      "/blogs",
+      "/docs",
+      "/docs/preview/express",
+      "/docs/react",
+    ]) {
+      await page.goto(path);
+      await expect(page.locator("h1")).toBeVisible();
+      expect(
+        await page.evaluate(() => document.documentElement.scrollWidth),
+        path + " at " + width,
+      ).toBeLessThanOrEqual(width);
+      if (["/", "/docs"].includes(path))
+        await page.screenshot({
+          path: info.outputPath(
+            (path === "/" ? "home" : "docs") + "-" + width + ".png",
+          ),
+        });
+    }
+  }
+  await page.locator(".docs-jump summary").click();
+  await page
+    .getByRole("navigation", { name: "Page sections" })
+    .getByRole("link", { name: "Provider configuration" })
+    .click();
+  await expect(page.locator("#config h2")).toBeInViewport();
+  await page.getByRole("button", { name: "Open navigation" }).click();
+  await page.getByRole("dialog").getByText("Next.js", { exact: true }).click();
+  await expect(page).toHaveURL(/docs\/next$/);
+  await page.goto("/");
+  expect(requests.some((r) => r.includes(".mp4"))).toBeFalsy();
+  await expect
+    .poll(() =>
+      page
+        .locator("figure img")
+        .evaluate((img: HTMLImageElement) => img.naturalWidth),
+    )
+    .toBeGreaterThan(0);
+  await page.getByRole("link", { name: /DevTools v.*preview/ }).click();
+  await expect(page).toHaveURL(/docs\/preview\/devtools$/);
+  await page.goto("/");
+  await page.getByRole("button", { name: "See how it works" }).click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await page.getByRole("link", { name: "Start tracing" }).click();
+  await expect(page).toHaveURL(/\/docs$/);
+  expect(errors).toEqual([]);
+});
+
+test("READMEs and package homepages point to real guides with matching versions", () => {
+  const paths = new Set(
+    [false, true].flatMap((preview) =>
+      catalog(preview).flatMap((topic) => {
+        const href = url(topic.slug, preview);
+        return [href, ...topic.sections.map((s) => href + "#" + s.id)];
+      }),
+    ),
+  );
+  const files = [
+    "README.md",
+    "examples/react-vite/README.md",
+    "docs/README.md",
+  ];
+  for (const { name, slug, version } of packages) {
+    const folder = "packages/" + slug;
+    const manifest = JSON.parse(readFileSync(folder + "/package.json", "utf8"));
+    expect(manifest.homepage).toBe(site + url(slug));
+    const file = folder + "/README.md";
+    const markdown = readFileSync(file, "utf8");
+    expect(markdown).toContain(name + "@" + published);
+    expect(markdown).toContain("v" + version);
+    expect(markdown).toContain(site + url(slug, true));
+    files.push(file);
+  }
+  for (const file of files) {
+    const markdown = readFileSync(file, "utf8");
+    for (const [, href] of markdown.matchAll(
+      /(?:\]\(|href="|src=")([^"\s)]+)/g,
+    )) {
+      if (href.startsWith(site + "/docs"))
+        expect(
+          paths.has(href.slice(site.length)),
+          file + " links to " + href,
+        ).toBe(true);
+      if (href.startsWith("."))
+        expect(
+          existsSync(resolve(dirname(file), href.split("#")[0])),
+          file + " links to " + href,
+        ).toBe(true);
+    }
+  }
+});
+test("TypeScript and JSX examples parse and show the correct React setup", () => {
+  for (const preview of [false, true]) {
+    const topics = catalog(preview);
+    for (const topic of topics)
+      for (const section of topic.sections) {
+        if (!section.code || section.file?.startsWith("Terminal")) continue;
+        const output = ts.transpileModule(section.code, {
+          fileName: section.file?.endsWith(".ts")
+            ? "example.ts"
+            : "example.tsx",
+          reportDiagnostics: true,
+          compilerOptions: {
+            target: ts.ScriptTarget.ES2022,
+            module: ts.ModuleKind.ESNext,
+            jsx: ts.JsxEmit.ReactJSX,
+          },
+        });
+        expect(
+          output.diagnostics?.map((d) => d.messageText),
+          topic.slug + "#" + section.id,
+        ).toEqual([]);
+      }
+    const quickstart = topics[0].sections.map((s) => s.code).join("\n");
+    expect(quickstart.includes("devtools: true")).toBe(preview);
+    expect(quickstart.includes("console.table")).toBe(!preview);
+    expect(quickstart).not.toContain("<TraceoraDevtools");
+  }
+});
+test("guide cards and feature links open the selected topic", async ({
+  page,
+}) => {
+  await page.goto("/blogs");
+  await page.getByRole("textbox", { name: "Search guides" }).fill("Playwright");
+  await page.getByRole("link", { name: "Playwright", exact: true }).click();
+  await expect(page).toHaveURL(/docs\/playwright$/);
+  await page.goto("/features");
+  await page.getByRole("button", { name: "State changes" }).click();
+  await page.getByRole("link", { name: "See it in the docs" }).click();
+  await expect(page).toHaveURL(/docs\/state$/);
+});

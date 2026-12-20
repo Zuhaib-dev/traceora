@@ -1,11 +1,13 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
-  typescript: {
-    ignoreBuildErrors: true,
+  poweredByHeader: false,
+  async redirects() {
+    return ["/og.jpg", "/opengraph-image.jpg"].map((source) => ({
+      source,
+      destination: "/og.png",
+      permanent: true,
+    }));
   },
-  images: {
-    unoptimized: true,
-  },
-}
+};
 
-export default nextConfig
+export default nextConfig;

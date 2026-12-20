@@ -1,48 +1,30 @@
-<div align="center">
-  <br/>
-  <img src="https://raw.githubusercontent.com/zuhaib-dev/traceora/main/logo.svg" alt="Traceora" width="64" height="64" />
-  <h1>@traceora/next</h1>
-  <p><strong>Client diagnostics and trace correlation for the Next.js App Router.</strong></p>
+# @traceora/next
 
-<a href="https://www.npmjs.com/package/@traceora/next"><img src="https://img.shields.io/npm/v/@traceora/next.svg?style=flat-square&color=099268" alt="npm" /></a>&ensp;
-<a href="https://www.npmjs.com/package/@traceora/next"><img src="https://img.shields.io/npm/dm/@traceora/next?style=flat-square&color=099268" alt="downloads" /></a>&ensp;
-<a href="https://github.com/zuhaib-dev/traceora/blob/main/LICENSE"><img src="https://img.shields.io/github/license/zuhaib-dev/traceora?style=flat-square&color=099268" alt="license" /></a>
-<br/><br/>
-</div>
+Connect App Router navigation, Route Handlers and server work using the Node.js runtime.
 
-> Adds client diagnostics and trace correlation for Route Handlers. Server Action traces are collected on the server and require an `onTrace` callback for access; they are not automatically joined to the browser timeline.
+[Package guide](https://traceora-web.vercel.app/docs/next) · [Source preview](https://traceora-web.vercel.app/docs/preview/next) · [GitHub](https://github.com/zuhaib-dev/traceora/tree/main/packages/next) · [Report an issue](https://github.com/zuhaib-dev/traceora/issues)
 
----
+## Install from npm
 
-## 📥 Installation
+Use Next.js 13–16 with React 18 or 19. Install the React adapter directly when importing useTrace in client components.
 
 ```bash
-npm install @traceora/next
+npm install @traceora/next@0.5.0 @traceora/react@0.5.0
 ```
 
----
+**v0.5.0** · Use the React provider directly to avoid repeated panel renders. Apply `withTraceora` only in development. [Follow the published guide](https://traceora-web.vercel.app/docs/next).
 
-## ✨ Exports
+## Work with v0.5.1 from source
 
-| Export                      | Type             | Description                                                                                               |
-| --------------------------- | ---------------- | --------------------------------------------------------------------------------------------------------- |
-| `<TraceoraNextProvider>`    | Client Component | Frontend provider — initializes tracing, instruments `fetch`/`XHR`, adds DevTools overlay.                |
-| `withTraceora()`            | HOF              | Wraps Route Handlers to establish a backend trace context and inject events into the response.            |
-| `traceAction()`             | HOF              | Captures a Server Action and nested backend events; provide `onTrace` to receive its server-local events. |
-| `emitTraceEvent()`          | Function         | Manually emit a backend event within a traced request.                                                    |
-| `traceoraPrismaExtension()` | Prisma Extension | Auto-traces every Prisma query within a request.                                                          |
-| `traceoraMongoosePlugin`    | Mongoose Plugin  | Auto-traces supported Mongoose operations within a request.                                               |
+The examples below target the unpublished workspace. [Build it locally](https://traceora-web.vercel.app/docs/preview#install) with `pnpm install --frozen-lockfile` and `pnpm build` at the repository root. Use the workspace packages when trying these examples.
 
----
+### Wrap the root layout
 
-## 🔧 Usage
+Import the client provider through the /client entry point. It includes the error boundary and development panel. Keep the layout itself a Server Component.
 
-### 1. Client Provider
-
-Wrap your root layout to enable frontend tracing:
+**app/layout.tsx**
 
 ```tsx
-// app/layout.tsx
 import { TraceoraNextProvider } from "@traceora/next/client";
 
 export default function RootLayout({
@@ -60,91 +42,63 @@ export default function RootLayout({
 }
 ```
 
-### 2. Trace Route Handlers
+### Trace a Route Handler
 
-Wrap your API routes with `withTraceora` to bridge backend events to the frontend:
+Import server functions from the main entry point. The [client example](https://traceora-web.vercel.app/docs/preview/next#client) makes a request to this route.
+
+**app/api/users/route.ts**
 
 ```ts
-// app/api/users/route.ts
-import { NextResponse } from "next/server";
 import { withTraceora, emitTraceEvent } from "@traceora/next";
 
-export const GET = withTraceora(async (req: Request) => {
-  emitTraceEvent({
-    type: "STATE_CHANGE",
-    source: "Next.js API",
-    metadata: { info: "Fetching users..." },
-  });
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
 
-  return NextResponse.json({ users: [] });
-});
+async function users() {
+  emitTraceEvent({ type: "STATE_CHANGE", source: "Users API" });
+  return Response.json([{ id: 1 }]);
+}
+
+export const GET = withTraceora(users);
 ```
 
-Use the Node.js runtime. Route tracing defaults to development. `withTraceora(handler, { enabled, allowedOrigins })` accepts an explicit switch and a list of permitted Origin headers. Keep traced routes private. Immutable responses and events after header commit cannot carry new diagnostics. Set `config={{ persistHistory: false }}` on the client provider to disable tab history.
+### Inspect Server Actions
 
-### 3. Trace Server Actions
+Wrap an async function with traceAction(name, action, onTrace). Use the optional callback to read the captured events on the server. A standalone action does not send a Route Handler response header.
 
-Wrap Server Actions with `traceAction` to capture execution time and receive the resulting server-local events:
+**app/actions.ts**
 
 ```ts
 "use server";
+
 import { traceAction } from "@traceora/next";
 
-export const createUser = traceAction(
-  "createUserAction",
-  async (data: unknown) => {
-    // Your action logic...
-    return { success: true };
-  },
-  (events) => {
-    // Forward to your own development logger or storage if needed.
-    console.debug(events);
-  },
+const update = traceAction(
+  "Update preferences",
+  async (theme: string) => ({ theme }),
+  (events) => console.info("Action event count", events.length),
 );
+
+export async function updateTheme(theme: string) {
+  return update(theme);
+}
 ```
 
-`traceAction` does not automatically return its events to the browser or correlate them with a client trace.
+### Verify the round trip
 
-### 4. Auto-Track Database Queries
+Run the server with NODE_ENV=development. Call /api/users with trace.fetch from the quickstart. Inspect the request and response headers in the browser Network tab.
 
-Connect an ORM to trace supported queries within a request.
+| Name                 | Details                                                                                          |
+| -------------------- | ------------------------------------------------------------------------------------------------ |
+| `X-Traceora-TraceId` | The request carries an ID of 1–128 letters, digits, underscores or hyphens.                      |
+| `X-Traceora-Events`  | The response includes events emitted while handling that ID. Look for Users API in the timeline. |
 
-<details>
-<summary><strong>Prisma</strong></summary>
+> The server defaults to development only. Set enabled explicitly in a test environment. The optional allowedOrigins list checks requests with an Origin header and does not replace authentication or CORS.
 
-```ts
-import { PrismaClient } from "@prisma/client";
-import { traceoraPrismaExtension } from "@traceora/next";
+### Runtime and storage
 
-const prisma = new PrismaClient().$extends(traceoraPrismaExtension());
-```
+Use `withTraceora(handler, { enabled, allowedOrigins })` for explicit server settings. Use a fresh response with writable headers. Keep traced routes private. A standalone Server Action exposes events to its callback on the server.
 
-</details>
+Use `config={{ persistHistory: false }}` on TraceoraNextProvider to disable saved history. See the [browser options](https://traceora-web.vercel.app/docs/preview/react) and [Prisma and Mongoose setup](https://traceora-web.vercel.app/docs/preview/node). The server entry point also exports both database adapters.
 
-<details>
-<summary><strong>Mongoose</strong></summary>
-
-```ts
-import mongoose from "mongoose";
-import { traceoraMongoosePlugin } from "@traceora/next";
-
-mongoose.plugin(traceoraMongoosePlugin);
-```
-
-</details>
-
----
-
-## 🔗 Related Packages
-
-| Package                                                            | Role                                                        |
-| ------------------------------------------------------------------ | ----------------------------------------------------------- |
-| [`@traceora/core`](https://www.npmjs.com/package/@traceora/core)   | The underlying event engine                                 |
-| [`@traceora/react`](https://www.npmjs.com/package/@traceora/react) | React bindings (used internally by the Next.js provider)    |
-| [`@traceora/node`](https://www.npmjs.com/package/@traceora/node)   | Shared backend primitives (`AsyncLocalStorage`, DB plugins) |
-
----
-
-<div align="center">
-  <sub>Part of the <a href="https://github.com/zuhaib-dev/traceora">Traceora</a> ecosystem · Built by <a href="https://zuhaibrashid.com">Zuhaib Rashid</a></sub>
-</div>
+[Troubleshooting](https://traceora-web.vercel.app/docs/preview/troubleshooting) · [Version guide](https://traceora-web.vercel.app/docs/releases) · [MIT license](https://github.com/zuhaib-dev/traceora/blob/main/LICENSE) © [Zuhaib Rashid](https://zuhaibrashid.com)

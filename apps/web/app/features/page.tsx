@@ -23,6 +23,7 @@ import {
 const featureSets = [
   {
     id: "timeline",
+    guide: "devtools",
     label: "Event timeline",
     eyebrow: "01 / Inspect runtime events",
     title: "See the activity your app records.",
@@ -31,6 +32,7 @@ const featureSets = [
   },
   {
     id: "reports",
+    guide: "reports",
     label: "Portable reports",
     eyebrow: "02 / Share a reviewable snapshot",
     title: "Take a bug report out of the browser.",
@@ -39,6 +41,7 @@ const featureSets = [
   },
   {
     id: "state",
+    guide: "state",
     label: "State changes",
     eyebrow: "03 / Follow store transitions",
     title: "See what changed in your store.",
@@ -47,14 +50,16 @@ const featureSets = [
   },
   {
     id: "performance",
+    guide: "performance",
     label: "Performance clues",
     eyebrow: "04 / Investigate measured timings",
     title: "Find the slow events worth inspecting.",
-    body: "React commit timings and network or database durations feed heuristic suggestions linked to their source events. Use them as leads for investigation, not automatic diagnoses.",
+    body: "React commit timings and network or database durations feed heuristic suggestions linked to their source events. Follow each finding to the events that triggered it.",
     icon: Activity,
   },
   {
     id: "testing",
+    guide: "playwright",
     label: "Testing and OTel",
     eyebrow: "05 / Fit into your toolchain",
     title: "Bring diagnostics into tests and tracing tools.",
@@ -66,6 +71,7 @@ const featureSets = [
 function Logo() {
   return (
     <Link
+      prefetch={false}
       href="/"
       className="flex items-center gap-2.5 text-sm font-semibold tracking-[-0.03em]"
     >
@@ -151,16 +157,18 @@ export default function FeaturesPage() {
         <div className="mx-auto flex max-w-330 items-center justify-between px-5 py-4 lg:px-8">
           <Logo />
           <nav className="hidden items-center gap-7 text-sm md:flex">
-            <Link href="/" className="text-foreground">
+            <Link prefetch={false} href="/" className="text-foreground">
               Product
             </Link>
             <Link
+              prefetch={false}
               href="/blogs"
               className="text-muted-foreground hover:text-foreground"
             >
-              Journal
+              Guides
             </Link>
             <Link
+              prefetch={false}
               href="/docs"
               className="text-muted-foreground hover:text-foreground"
             >
@@ -169,6 +177,7 @@ export default function FeaturesPage() {
           </nav>
           <div className="flex items-center gap-3">
             <Link
+              prefetch={false}
               href="/docs"
               className="hidden rounded-full bg-primary px-4 py-2 text-xs font-medium text-primary-foreground sm:block"
             >
@@ -178,6 +187,7 @@ export default function FeaturesPage() {
               className="md:hidden"
               onClick={() => setMenuOpen(!menuOpen)}
               aria-label="Toggle menu"
+              aria-expanded={menuOpen}
             >
               {menuOpen ? (
                 <X className="size-5" />
@@ -189,9 +199,15 @@ export default function FeaturesPage() {
         </div>
         {menuOpen && (
           <nav className="flex flex-col gap-4 border-t border-border px-5 py-5 text-sm md:hidden">
-            <Link href="/">Product</Link>
-            <Link href="/blogs">Journal</Link>
-            <Link href="/docs">Docs</Link>
+            <Link prefetch={false} href="/">
+              Product
+            </Link>
+            <Link prefetch={false} href="/blogs">
+              Guides
+            </Link>
+            <Link prefetch={false} href="/docs">
+              Docs
+            </Link>
           </nav>
         )}
       </header>
@@ -201,10 +217,8 @@ export default function FeaturesPage() {
             <span className="size-1.5 rounded-full bg-primary" /> Product /
             capabilities
           </p>
-          <h1 className="text-balance text-6xl font-medium leading-[.9] tracking-[-0.075em] sm:text-8xl">
-            Make every bug
-            <br />
-            <span className="text-primary">legible.</span>
+          <h1 className="text-balance text-5xl font-medium leading-[.98] tracking-[-0.075em] sm:text-8xl">
+            Explore the <span className="text-primary">Traceora toolkit.</span>
           </h1>
           <p className="mt-8 max-w-2xl text-lg leading-8 text-muted-foreground sm:text-xl">
             Traceora records runtime events locally and gives developers tools
@@ -212,6 +226,7 @@ export default function FeaturesPage() {
           </p>
           <div className="mt-9 flex flex-wrap gap-3">
             <Link
+              prefetch={false}
               href="/docs#install"
               className="inline-flex items-center gap-2 rounded-full bg-primary px-5 py-3 text-sm font-medium text-primary-foreground"
             >
@@ -283,6 +298,7 @@ export default function FeaturesPage() {
                 <button
                   key={item.id}
                   onClick={() => setActive(item.id)}
+                  aria-pressed={item.id === active}
                   className={`rounded-full border px-4 py-2 text-xs transition-colors ${active === item.id ? "border-primary bg-primary text-primary-foreground" : "border-border text-muted-foreground hover:border-primary/40 hover:text-foreground"}`}
                 >
                   {item.label}
@@ -304,7 +320,8 @@ export default function FeaturesPage() {
                   {selected.body}
                 </p>
                 <Link
-                  href="/docs"
+                  prefetch={false}
+                  href={"/docs/" + selected.guide}
                   className="mt-7 inline-flex items-center gap-2 text-sm text-primary"
                 >
                   See it in the docs <ArrowRight className="size-4" />
@@ -322,8 +339,8 @@ export default function FeaturesPage() {
               Local-first capture
             </h3>
             <p className="mt-3 text-sm leading-6 text-muted-foreground">
-              Events stay in the local in-memory store by default. Reports are
-              sanitized; review metadata before sharing.
+              Events stay in the local in-memory store by default. Review
+              sanitized reports for sensitive metadata before sharing.
             </p>
           </div>
           <div className="rounded-2xl border border-border bg-card/50 p-6">

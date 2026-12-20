@@ -1,32 +1,51 @@
 # @traceora/playwright
 
-Attach Traceora's sanitized browser timeline to failed or flaky Playwright tests.
+Attach a JSON timeline to unexpected Playwright results and reopen the report in Traceora DevTools.
+
+[Package guide](https://traceora-web.vercel.app/docs/playwright) · [Source preview](https://traceora-web.vercel.app/docs/preview/playwright) · [GitHub](https://github.com/zuhaib-dev/traceora/tree/main/packages/playwright) · [Report an issue](https://github.com/zuhaib-dev/traceora/issues)
+
+## Install from npm
+
+Install beside @playwright/test. Run against an instrumented app with the provider enabled for the test environment.
 
 ```bash
-npm install -D @traceora/playwright @playwright/test
+npm install -D @traceora/playwright@0.5.0
 ```
 
-Add an automatic fixture to your Playwright test setup (for example, `playwright/fixtures.ts`):
+**v0.5.0** · Pass a single open page. See the published guide for the `testInfo.status` TypeScript adapter. [Follow the published guide](https://traceora-web.vercel.app/docs/playwright).
+
+## Work with v0.5.1 from source
+
+The examples below target the unpublished workspace. [Build it locally](https://traceora-web.vercel.app/docs/preview#install) with `pnpm install --frozen-lockfile` and `pnpm build` at the repository root. Use the workspace packages when trying these examples.
+
+### Capture a failed test
+
+Add the hook to a spec or shared fixture. It runs before the browser page is torn down. By default, a result matching the expected status is skipped.
+
+**users.spec.ts**
 
 ```ts
-import { test as base } from "@playwright/test";
+import { test } from "@playwright/test";
 import { attachTraceoraReport } from "@traceora/playwright";
 
-export const test = base.extend<{ traceoraReport: void }>({
-  traceoraReport: [
-    async ({ page }, use, testInfo) => {
-      await use();
-      await attachTraceoraReport(page, testInfo); // failures only by default
-    },
-    { auto: true },
-  ],
+test.afterEach(async ({ page }, testInfo) => {
+  await attachTraceoraReport(page, testInfo, { maxEvents: 300 });
 });
-
-export { expect } from "@playwright/test";
 ```
 
-The attachment appears in the Playwright HTML report. Traceora instrumentation must be enabled in the app under test. Events are sanitized by Traceora before they reach the browser store; keep request body/header capture disabled unless your test data is safe to retain.
+### Check the attachment
 
-The helper returns `true` when an attachment was added. Set `onlyOnFailure: false` to attach reports for passing tests too, or `maxEvents` to change the bounded event count.
+Temporarily set onlyOnFailure to false, visit the instrumented app and run a test. Inspect traceora-report.json in the Playwright HTML report. Download it and choose Open report in DevTools.
 
-Pass `page.context().pages()` to capture multiple pages. Each available page gets its own attachment. The helper skips closed pages and empty buffers. Review artifacts for application-specific data and limit access to CI reports.
+> For multiple tabs, pass context.pages() in place of page. Reports are numbered by page position. Closed pages and empty buffers are skipped.
+
+### Attachment behavior
+
+| Option          | Default | Meaning                                                                    |
+| --------------- | ------- | -------------------------------------------------------------------------- |
+| `onlyOnFailure` | `true`  | Skip results where status matches expectedStatus.                          |
+| `maxEvents`     | `1000`  | Keep the latest events per page, up to 5,000 within the report size limit. |
+
+The helper resolves to `true` when at least one report was attached. If none appear, check the [browser provider](https://traceora-web.vercel.app/docs/preview/react) is enabled, interactions have run and pages are open. The helper reads the live browser buffer. Keep artifacts private and [review the JSON](https://traceora-web.vercel.app/docs/preview/reports) before sharing.
+
+[Troubleshooting](https://traceora-web.vercel.app/docs/preview/troubleshooting) · [Version guide](https://traceora-web.vercel.app/docs/releases) · [MIT license](https://github.com/zuhaib-dev/traceora/blob/main/LICENSE) © [Zuhaib Rashid](https://zuhaibrashid.com)
