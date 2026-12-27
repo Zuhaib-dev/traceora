@@ -1,4 +1,4 @@
-import { published, previewVersion, packages } from "./releases";
+import { published, archiveVersion, packages } from "./releases";
 
 export interface Section {
   id: string;
@@ -19,32 +19,16 @@ export interface Topic {
   sections: Section[];
 }
 
-export function catalog(preview: boolean): Topic[] {
-  const source: Section = {
-    id: "install",
-    title: "Build the workspace",
-    text:
-      "Use a checkout of Traceora v" +
-      previewVersion +
-      " with Node.js 22 and pnpm. Run these commands at the repository root. The examples use the local packages.",
-    file: "Terminal",
-    code: "pnpm install --frozen-lockfile\npnpm build",
-  };
+export function catalog(archived: boolean): Topic[] {
+  const current = !archived;
+  const version = archived ? archiveVersion : published;
   function install(names: string[], text: string, dev = false): Section {
-    if (preview)
-      return {
-        ...source,
-        note:
-          "Workspace packages used here include " +
-          names.map((n) => "@traceora/" + n).join(", ") +
-          ".",
-      };
     return {
       id: "install",
       title: "Install the " + (names.length === 1 ? "package" : "packages"),
       text,
       dev,
-      install: names.map((n) => "@traceora/" + n + "@" + published).join(" "),
+      install: names.map((n) => "@traceora/" + n + "@" + version).join(" "),
     };
   }
   function pkg(
@@ -66,9 +50,9 @@ export function catalog(preview: boolean): Topic[] {
     id: "provider",
     title: "Wrap your app",
     text: "Mount the provider above your router so it stays active when you change pages. The error boundary catches render failures.",
-    note: preview
+    note: current
       ? undefined
-      : "In v0.5.0, mounting TraceoraDevtools can cause a render loop. This example reads events in the console. Use the v0.5.1 preview to try the fixed panel.",
+      : "In v0.5.0, mounting TraceoraDevtools can cause a render loop. This example reads events in the console. Use the current release to try the fixed panel.",
     file: "src/main.tsx",
     code: `import { createRoot } from "react-dom/client";
 import {
@@ -78,7 +62,7 @@ import {
 import App from "./App";
 
 createRoot(document.getElementById("root")!).render(
-  <TraceoraProvider${preview ? ' config={{ devtools: true, storageKey: "my-app" }}' : ""}>
+  <TraceoraProvider${current ? ' config={{ devtools: true, storageKey: "my-app" }}' : ""}>
     <TraceoraErrorBoundary>
       <App />
     </TraceoraErrorBoundary>
@@ -90,10 +74,10 @@ createRoot(document.getElementById("root")!).render(
     title: "Trace a button click",
     text: "Render this button in App. Replace /api/users with a GET endpoint in your app. The click, request and status update share one trace ID.",
     file: "src/LoadUsers.tsx",
-    code: `import { useTrace${preview ? "" : ", useTraceora"} } from "@traceora/react";
+    code: `import { useTrace${current ? "" : ", useTraceora"} } from "@traceora/react";
 
 export function LoadUsers() {
-  const startTrace = useTrace();${preview ? "" : "\n  const emitter = useTraceora();"}
+  const startTrace = useTrace();${current ? "" : "\n  const emitter = useTraceora();"}
 
   async function load() {
     const trace = startTrace("Load users");
@@ -103,7 +87,7 @@ export function LoadUsers() {
       source: "Users request finished",
       metadata: { status: response.status },
     });${
-      preview
+      current
         ? ""
         : `
     console.table(emitter.getAll().filter(
@@ -118,7 +102,7 @@ export function LoadUsers() {
   const verify: Section = {
     id: "verify",
     title: "Inspect the timeline",
-    text: preview
+    text: current
       ? "Start your development server, open the app and click Load users. Open the floating Traceora button and select the request. Check its status, duration and trace ID. A 404 still records a response. Check the endpoint if you expected a 200."
       : "Start your Vite development server, open the browser console and click Load users. Look for USER_INTERACTION, NETWORK_REQUEST, NETWORK_RESPONSE and STATE_CHANGE with one traceId. If the request returns 404, check the endpoint path.",
     note: "For server events, add the Express middleware or wrap a Next.js Route Handler. A browser request alone only shows the client side.",
@@ -144,7 +128,7 @@ export function LoadUsers() {
         "Include X-Traceora-Events so browser code can read the response.",
       ],
     ],
-    note: preview
+    note: current
       ? "Use exact trusted origins. When network instrumentation is connected, trace.fetch respects the provider rules."
       : "Only call trace.fetch with trusted URLs. In v0.5.0 it explicitly sends the trace ID even outside the automatic origin rules.",
   };
@@ -162,7 +146,7 @@ export function LoadUsers() {
         "The response includes events emitted while handling that ID. Look for Users API in the timeline.",
       ],
     ],
-    note: preview
+    note: current
       ? "The server defaults to development only. Set enabled explicitly in a test environment. The optional allowedOrigins list checks requests with an Origin header and does not replace authentication or CORS."
       : "Only enable the adapter on a trusted development server. Keep traced responses out of shared caches.",
   };
@@ -177,23 +161,7 @@ export function LoadUsers() {
       title: "Quickstart",
       summary:
         "Follow a click from a React component to a network request in your browser. Traceora keeps the timeline local.",
-      sections: [
-        build,
-        ...(preview
-          ? [
-              {
-                id: "examples",
-                title: "Run the examples",
-                text: "Start each command in its own terminal. Open the URL printed by Vite to try the integrated demo, or follow the steps below to wire up your own workspace app.",
-                file: "Terminal",
-                code: "pnpm --filter express-server dev\npnpm --filter react-vite dev",
-              },
-            ]
-          : []),
-        provider,
-        button,
-        verify,
-      ],
+      sections: [build, provider, button, verify],
     },
     {
       slug: "installation",
@@ -363,7 +331,7 @@ export function UserCount({ count }: { count: number }) {
             "captureRequestHeaders",
             "Off by default. Captured headers can contain credentials.",
           ],
-          ...(preview
+          ...(current
             ? ([
                 [
                   "devtools",
@@ -401,19 +369,19 @@ export function UserCount({ count }: { count: number }) {
 import react from "@vitejs/plugin-react";
 import { traceoraPlugin } from "@traceora/vite-plugin";
 
-export default defineConfig(${preview ? "" : "({ command }) => ("}{
-  plugins: [${preview ? "" : 'command === "serve" && '}traceoraPlugin(), react()],
-}${preview ? "" : ")"});`,
+export default defineConfig(${current ? "" : "({ command }) => ("}{
+  plugins: [${current ? "" : 'command === "serve" && '}traceoraPlugin(), react()],
+}${current ? "" : ")"});`,
       },
       {
         id: "editor",
         title: "Open in editor",
-        text: preview
+        text: current
           ? "Select a local error frame, choose Auto or a preferred editor and press Open in editor. Auto reads the terminal that started Vite. A standalone shell may give no editor hints."
           : "Open in editor requires the DevTools panel. The console quickstart omits the panel due to a v0.5.0 render loop. For an existing panel, select an error with a local source frame. The plugin tries VS Code and Cursor. To prefer Cursor, start Vite with TRACEORA_EDITOR set to cursor.",
         file: "Terminal · macOS / Linux",
         code: "TRACEORA_EDITOR=cursor npm run dev",
-        note: preview
+        note: current
           ? 'TRACEORA_EDITOR takes priority over the tab picker, then the plugin’s editor option, terminal hints and fallback commands. Try traceoraPlugin({ editor: "zed" }) for a project preference.'
           : "The editor CLI must be available to the process running Vite. Restart the dev server after changing PATH or TRACEORA_EDITOR.",
       },
@@ -440,7 +408,7 @@ export default defineConfig(${preview ? "" : "({ command }) => ("}{
 import { traceora, emitTraceEvent } from "@traceora/express";
 
 const app = express();
-${preview ? "app.use(traceora());" : 'if (process.env.NODE_ENV === "development") {\n  app.use(traceora());\n}'}
+${current ? "app.use(traceora());" : 'if (process.env.NODE_ENV === "development") {\n  app.use(traceora());\n}'}
 
 app.get("/api/users", (_req, res) => {
   emitTraceEvent({ type: "STATE_CHANGE", source: "Users API" });
@@ -448,7 +416,7 @@ app.get("/api/users", (_req, res) => {
 });
 
 app.listen(4000);`,
-        note: preview
+        note: current
           ? "Emit before sending the first headers. The response can carry up to 6,000 bytes of serialized events."
           : "Use res.json or res.send in this release. Responses that only use res.end bypass the send hook.",
       },
@@ -516,11 +484,11 @@ export const User = model("User", schema);`,
       {
         id: "layout",
         title: "Wrap the root layout",
-        text: preview
+        text: current
           ? "Import the client provider through the /client entry point. It includes the error boundary and development panel. Keep the layout itself a Server Component."
           : "Create app/Providers.tsx with the client wrapper below, then wrap the children inside the body of app/layout.tsx with Providers. The v0.5.0 Next.js provider mounts a DevTools panel that can cause repeated renders, so use the React provider directly.",
-        file: preview ? "app/layout.tsx" : "app/Providers.tsx",
-        code: preview
+        file: current ? "app/layout.tsx" : "app/Providers.tsx",
+        code: current
           ? `import { TraceoraNextProvider } from "@traceora/next/client";
 
 export default function RootLayout({
@@ -558,7 +526,7 @@ async function users() {
   return Response.json([{ id: 1 }]);
 }
 
-export const GET = ${preview ? "withTraceora(users);" : 'process.env.NODE_ENV === "development"\n  ? withTraceora(users)\n  : users;'}`,
+export const GET = ${current ? "withTraceora(users);" : 'process.env.NODE_ENV === "development"\n  ? withTraceora(users)\n  : users;'}`,
       },
       {
         ...button,
@@ -606,7 +574,7 @@ import { attachTraceoraReport } from "@traceora/playwright";
 
 test.afterEach(async ({ page }, testInfo) => {
   ${
-    preview
+    current
       ? "await attachTraceoraReport(page, testInfo, { maxEvents: 300 });"
       : `if (page.isClosed()) return;
   await attachTraceoraReport(page, {
@@ -620,8 +588,8 @@ test.afterEach(async ({ page }, testInfo) => {
       {
         id: "review",
         title: "Check the attachment",
-        text: "Temporarily set onlyOnFailure to false, visit the instrumented app and run a test. Inspect traceora-report.json in the Playwright HTML report. Download it to review the events in a JSON viewer or use Open report in the preview panel.",
-        note: preview
+        text: "Temporarily set onlyOnFailure to false, visit the instrumented app and run a test. Inspect traceora-report.json in the Playwright HTML report. Download it to review the events in a JSON viewer or use Open report in the DevTools panel.",
+        note: current
           ? "For multiple tabs, pass context.pages() in place of page. Reports are numbered by page position. Closed pages and empty buffers are skipped."
           : "The helper reads one open page at a time. A missing provider or empty event store produces no attachment.",
       },
@@ -636,34 +604,34 @@ test.afterEach(async ({ page }, testInfo) => {
         {
           id: "inspect",
           title: "Read a trace",
-          text: preview
+          text: current
             ? "Clear the timeline, perform one action and select the network event. Look for a shared trace ID across the click, request, server work and response. Independent renders can happen close together without sharing a cause."
-            : "Use the console example from Quickstart to compare events by trace ID. For a panel walkthrough, switch to the preview. The controls below describe an existing v0.5.0 panel.",
-          note: preview
+            : "Use the console example from Quickstart to compare events by trace ID. For a panel walkthrough, switch to the current release. The controls below describe an existing v0.5.0 panel.",
+          note: current
             ? "Pause freezes the view while the live buffer continues recording. Resume to catch up. Search by route, source or trace ID."
-            : "In v0.5.0, the React profiler can repeatedly record the panel’s own updates. Remove TraceoraDevtools if you see repeated renders. The v0.5.1 preview isolates the panel.",
+            : "In v0.5.0, the React profiler can repeatedly record the panel’s own updates. Remove TraceoraDevtools if you see repeated renders. The current release isolates the panel.",
         },
         {
           id: "navigation",
           title: "Keep DevTools open across pages",
-          text: preview
+          text: current
             ? "Mount one provider above the router and set devtools to true. The panel remembers open state, position and filters within the same tab and origin. Preserve log keeps up to 200 recent event summaries in sessionStorage."
-            : "Place the provider above the router to keep the same event buffer during client navigation. A full page reload resets the timeline in this version. The preview adds session history.",
-          note: preview
+            : "Place the provider above the router to keep the same event buffer during client navigation. A full page reload resets the timeline in this version. The current release adds session history.",
+          note: current
             ? "Choose a unique storageKey per app. Set persistHistory to false or uncheck Preserve log to drop saved history. Stored summaries omit bodies, state snapshots and stacks. Names and paths can still identify users."
             : undefined,
         },
         {
           id: "mock",
           title: "Mock a fetch response",
-          text: preview
+          text: current
             ? "Select a live fetch request, choose Mock, enter an HTTP status and valid JSON, then repeat the action. Matching uses method, origin and path, ignoring the query string. Use Remove mock or Clear mocks before checking the real server."
             : "Use Mock on a fetch request to try an alternate JSON response. This release simulates HTTP 200. Reload the page to clear in-memory mocks.",
         },
         {
           id: "replay",
           title: "Replay with care",
-          text: preview
+          text: current
             ? "Replay appears for complete same-origin requests with captureRequestBodies enabled. Confirm only if repeating the request is safe. Imported reports cannot replay requests or install mocks."
             : "Only replay safe requests in a development environment using disposable data. Repeating a write may change server state. Captured details can differ from the original request.",
         },
@@ -716,9 +684,9 @@ export function useCartTrace() {
         {
           id: "save",
           title: "Review before sharing",
-          text: preview
+          text: current
             ? "Clear history and reproduce the bug with test data. Use the export control to review the JSON. Remove personal values from labels, error messages, URLs and metadata before saving. Open report loads the saved file in DevTools."
-            : "Use the report helper below to capture events from the v0.5.0 quickstart without mounting the panel. Review the generated JSON before saving it. The preview panel can open a compatible report for offline inspection.",
+            : "Use the report helper below to capture events from the v0.5.0 quickstart without mounting the panel. Review the generated JSON before saving it. The DevTools panel can open a compatible report for offline inspection.",
           note: "Traceora sanitizes common sensitive keys. Free text, paths and application-specific fields can still contain secrets. Keep CI artifacts access-controlled.",
         },
         {
@@ -749,7 +717,7 @@ export function snapshot(emitter: EventEmitter) {
             ["eventCount", "Number of events included after applying limits."],
             [
               "events",
-              preview
+              current
                 ? "Up to 5,000 events. Imports reject duplicate IDs and JSON larger than 2 MiB."
                 : "Imports accept up to 5,000 events with an ID, type and timestamp.",
             ],
@@ -811,9 +779,9 @@ export function observe(emitter: EventEmitter) {
         {
           id: "panel",
           title: "The panel is missing",
-          text: preview
+          text: current
             ? "Confirm enabled and devtools are true in your local app, or mount TraceoraDevtools as a child with devtools omitted. Keep the provider above the router. If a reload drops history, check storageKey, Preserve log and browser storage permissions."
-            : "The v0.5.0 quickstart uses the console to avoid repeated panel renders. Run in development on localhost or HTTPS for Web Crypto. Switch to the preview for the isolated panel.",
+            : "The v0.5.0 quickstart uses the console to avoid repeated panel renders. Run in development on localhost or HTTPS for Web Crypto. Switch to the current release for the isolated panel.",
         },
         {
           id: "requests",
@@ -837,33 +805,27 @@ export function observe(emitter: EventEmitter) {
       slug: "releases",
       group: "Reference",
       title: "Versions",
-      summary:
-        "Compare the npm release with the source preview and choose the instructions that match your dependencies.",
+      summary: "Check which versions of Traceora are covered by these guides.",
       sections: [
         {
           id: "packages",
           title: "Package versions",
           text:
-            "The default guides target npm v" +
+            "The current npm guides cover v" +
             published +
-            ". Preview guides describe the v" +
-            previewVersion +
-            " workspace. Choose a version in the header to open the same topic.",
-          rows: packages.map((p) => [
-            p.name,
-            "npm " + published + "  ·  source " + p.version,
-          ]),
+            ". Use the version menu to switch between current and archived instructions.",
+          rows: packages.map((p) => [p.name, "v" + version]),
         },
         {
           id: "changes",
-          title: "What changes in the preview",
+          title: "Changes introduced in v0.5.1",
           text: "The React panel moves outside the profiled tree and restores session history. Vite adds editor detection. Browser requests respect tracing origins, and server adapters default to development only. The Playwright helper accepts multiple tabs.",
           note: "When upgrading, keep a stable provider above the router. Pick a project storageKey. On dedicated test servers, enable the adapters explicitly. Keep request capture disabled unless needed.",
         },
         {
           id: "check",
           title: "Confirm the registry version",
-          text: "Check npm before upgrading. The preview is built from the repository and is not an install target in these guides.",
+          text: "Compare the npm latest tag with your installed packages.",
           file: "Terminal",
           code: "npm view @traceora/core version\nnpm ls @traceora/core @traceora/react",
         },

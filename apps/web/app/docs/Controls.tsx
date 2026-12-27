@@ -16,26 +16,25 @@ import {
 
 export function Versions({
   current,
-  preview,
+  archived,
   stableLink,
-  previewLink,
+  archiveLink,
   published,
-  source,
+  archiveVersion,
 }: {
   current: string;
-  preview: boolean;
+  archived: boolean;
   stableLink: string;
-  previewLink: string;
+  archiveLink: string;
   published: string;
-  source: string;
+  archiveVersion: string;
 }) {
   const ref = useRef<HTMLDetailsElement>(null);
   const [anchor, setAnchor] = useState("");
   useEffect(() => {
     const sync = () =>
       setAnchor(
-        document.getElementById(window.location.hash.slice(1)) &&
-          window.location.hash !== "#examples"
+        document.getElementById(window.location.hash.slice(1))
           ? window.location.hash
           : "",
       );
@@ -68,7 +67,7 @@ export function Versions({
     >
       <summary aria-label={"Select version, v" + current}>
         v{current}
-        {preview ? " preview" : ""}
+        {archived ? " archived" : ""}
         <ChevronDown size={13} />
       </summary>
       <div
@@ -79,16 +78,16 @@ export function Versions({
         <Link
           prefetch={false}
           href={stableLink + anchor}
-          aria-current={!preview ? "page" : undefined}
+          aria-current={!archived ? "page" : undefined}
         >
-          v{published} · npm {!preview && <Check size={15} />}
+          v{published} · npm {!archived && <Check size={15} />}
         </Link>
         <Link
           prefetch={false}
-          href={previewLink + anchor}
-          aria-current={preview ? "page" : undefined}
+          href={archiveLink + anchor}
+          aria-current={archived ? "page" : undefined}
         >
-          v{source} · preview {preview && <Check size={15} />}
+          v{archiveVersion} · archived {archived && <Check size={15} />}
         </Link>
       </div>
     </details>
@@ -164,7 +163,7 @@ export function Theme() {
 }
 
 type Result = { href: string; title: string; text: string };
-export function Search({ preview }: { preview: boolean }) {
+export function Search({ archived }: { archived: boolean }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState("");
@@ -194,7 +193,7 @@ export function Search({ preview }: { preview: boolean }) {
     input.current?.focus();
     if (index) return;
     setFailed(false);
-    fetch("/search/" + (preview ? "preview" : "stable"))
+    fetch("/search/" + (archived ? "archived" : "stable"))
       .then((res) => {
         if (!res.ok) throw Error();
         return res.json();
@@ -211,7 +210,7 @@ export function Search({ preview }: { preview: boolean }) {
     };
     window.addEventListener("keydown", shortcut);
     return () => window.removeEventListener("keydown", shortcut);
-  }, [index, preview]);
+  }, [index, archived]);
   useEffect(() => {
     dialog.current
       ?.querySelector("[data-selected=true]")

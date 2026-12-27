@@ -1,6 +1,6 @@
 # Traceora playground
 
-Try the v0.5.1 source preview with a React checkout and an Express API. See the [DevTools guide](https://traceora-web.vercel.app/docs/preview/devtools) or [published npm instructions](https://traceora-web.vercel.app/docs).
+Try Traceora with a React checkout and an Express API. See the [DevTools guide](https://traceora-web.vercel.app/docs/devtools) or [published npm instructions](https://traceora-web.vercel.app/docs).
 
 ## Start from the workspace root
 

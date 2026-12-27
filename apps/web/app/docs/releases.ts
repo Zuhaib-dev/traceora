@@ -1,3 +1,4 @@
+import release from "./published.json";
 import core from "../../../../packages/core/package.json";
 import react from "../../../../packages/react/package.json";
 import viteplugin from "../../../../packages/vite-plugin/package.json";
@@ -7,8 +8,8 @@ import next from "../../../../packages/next/package.json";
 import playwright from "../../../../packages/playwright/package.json";
 
 // Update after all seven packages have shipped. Builds never depend on npm access.
-export const published = "0.5.0";
-export const previewVersion = core.version;
+export const published = release.version;
+export const archiveVersion = "0.5.0";
 export const packages = [
   core,
   react,
@@ -25,6 +26,8 @@ export const packages = [
 }));
 export const site = "https://traceora-web.vercel.app";
 export const repo = "https://github.com/zuhaib-dev/traceora";
-export function url(slug = "", preview = false) {
-  return "/docs" + (preview ? "/preview" : "") + (slug ? "/" + slug : "");
+export function url(slug = "", archived = false) {
+  return (
+    "/docs" + (archived ? "/" + archiveVersion : "") + (slug ? "/" + slug : "")
+  );
 }

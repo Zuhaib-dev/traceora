@@ -5,7 +5,7 @@ export function pageMetadata(
   path: string,
   title: string,
   description: string,
-  preview = false,
+  archived = false,
 ): Metadata {
   const url = new URL(path, site).href;
   const images = [
@@ -21,7 +21,7 @@ export function pageMetadata(
     title,
     description,
     alternates: { canonical: url },
-    ...(preview ? { robots: { index: false, follow: true } } : {}),
+    ...(archived ? { robots: { index: false, follow: true } } : {}),
     openGraph: {
       type: "website",
       locale: "en_US",

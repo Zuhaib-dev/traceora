@@ -1,22 +1,22 @@
 # @traceora/express
 
+[![@traceora/express on npm](https://img.shields.io/npm/v/@traceora/express?logo=npm&color=cb3837)](https://www.npmjs.com/package/@traceora/express) [![@traceora/express monthly downloads](https://img.shields.io/npm/dm/@traceora/express?label=downloads%2Fmonth&color=007d76)](https://www.npmjs.com/package/@traceora/express) [![MIT license](https://img.shields.io/npm/l/@traceora/express?color=6355b5)](https://github.com/zuhaib-dev/traceora/blob/main/LICENSE)
+
 Send events from Express 4 or 5 back to the browser that made the request.
 
-[Package guide](https://traceora-web.vercel.app/docs/express) · [Source preview](https://traceora-web.vercel.app/docs/preview/express) · [GitHub](https://github.com/zuhaib-dev/traceora/tree/main/packages/express) · [Report an issue](https://github.com/zuhaib-dev/traceora/issues)
+[Package guide](https://traceora-web.vercel.app/docs/express) · [GitHub](https://github.com/zuhaib-dev/traceora/tree/main/packages/express) · [Report an issue](https://github.com/zuhaib-dev/traceora/issues)
 
 ## Install from npm
 
 Install the middleware alongside Express in your server package.
 
 ```bash
-npm install @traceora/express@0.5.0
+npm install @traceora/express
 ```
 
-**v0.5.0** · Register `app.use(traceora())` only when `process.env.NODE_ENV === "development"`. Emit before `res.json()` or `res.send()`. [Follow the published guide](https://traceora-web.vercel.app/docs/express).
+## Usage
 
-## Work with v0.5.1 from source
-
-The examples below target the unpublished workspace. [Build it locally](https://traceora-web.vercel.app/docs/preview#install) with `pnpm install --frozen-lockfile` and `pnpm build` at the repository root. Use the workspace packages when trying these examples.
+These examples work with **v0.5.1** and **v0.5.2**. The v0.5.2 patch updates documentation only.
 
 ### Register middleware before routes
 
@@ -76,6 +76,6 @@ Run the server with NODE_ENV=development. Call /api/users with trace.fetch from 
 
 For a dedicated test server, pass `traceora({ enabled: true, allowedOrigins: ["http://localhost:5173"] })`. Origin checks apply when an Origin header is present. Keep this behind your own access controls.
 
-Call `getTraceoraContext()` to read the current request context. Calls to `emitTraceEvent` outside a trace have no effect. For database timings, use the re-exported `traceoraPrismaExtension` or `traceoraMongoosePlugin`. See the [database setup](https://traceora-web.vercel.app/docs/preview/node) and [React client](https://traceora-web.vercel.app/docs/preview/react).
+Call `getTraceoraContext()` to read the current request context. Calls to `emitTraceEvent` outside a trace have no effect. For database timings, use the re-exported `traceoraPrismaExtension` or `traceoraMongoosePlugin`. See the [database setup](https://traceora-web.vercel.app/docs/node) and [React client](https://traceora-web.vercel.app/docs/react).
 
-[Troubleshooting](https://traceora-web.vercel.app/docs/preview/troubleshooting) · [Version guide](https://traceora-web.vercel.app/docs/releases) · [MIT license](https://github.com/zuhaib-dev/traceora/blob/main/LICENSE) © [Zuhaib Rashid](https://zuhaibrashid.com)
+[Troubleshooting](https://traceora-web.vercel.app/docs/troubleshooting) · [Version guide](https://traceora-web.vercel.app/docs/releases) · [MIT license](https://github.com/zuhaib-dev/traceora/blob/main/LICENSE) © [Zuhaib Rashid](https://zuhaibrashid.com)

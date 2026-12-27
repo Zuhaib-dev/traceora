@@ -1,6 +1,6 @@
 {
   "name": "@traceora/playwright",
-  "version": "0.5.1",
+  "version": "0.5.2",
   "description": "Attach sanitized browser diagnostics and backend trace events to Playwright test reports for debugging CI failures.",
   "author": {
     "name": "Zuhaib Rashid",

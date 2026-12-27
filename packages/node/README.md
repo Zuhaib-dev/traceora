@@ -1,22 +1,22 @@
 # @traceora/node
 
+[![@traceora/node on npm](https://img.shields.io/npm/v/@traceora/node?logo=npm&color=cb3837)](https://www.npmjs.com/package/@traceora/node) [![@traceora/node monthly downloads](https://img.shields.io/npm/dm/@traceora/node?label=downloads%2Fmonth&color=007d76)](https://www.npmjs.com/package/@traceora/node) [![MIT license](https://img.shields.io/npm/l/@traceora/node?color=6355b5)](https://github.com/zuhaib-dev/traceora/blob/main/LICENSE)
+
 Collect events across async calls and measure Prisma or Mongoose operations inside a request.
 
-[Package guide](https://traceora-web.vercel.app/docs/node) · [Source preview](https://traceora-web.vercel.app/docs/preview/node) · [GitHub](https://github.com/zuhaib-dev/traceora/tree/main/packages/node) · [Report an issue](https://github.com/zuhaib-dev/traceora/issues)
+[Package guide](https://traceora-web.vercel.app/docs/node) · [GitHub](https://github.com/zuhaib-dev/traceora/tree/main/packages/node) · [Report an issue](https://github.com/zuhaib-dev/traceora/issues)
 
 ## Install from npm
 
 Install in the Node.js server workspace. Use the same version as the Express or Next.js adapter.
 
 ```bash
-npm install @traceora/node@0.5.0
+npm install @traceora/node
 ```
 
-**v0.5.0** · Use `emitTraceEvent()` inside an Express or Next.js trace. The optional Prisma and Mongoose examples below work with both versions. [Follow the published guide](https://traceora-web.vercel.app/docs/node).
+## Usage
 
-## Work with v0.5.1 from source
-
-The examples below target the unpublished workspace. [Build it locally](https://traceora-web.vercel.app/docs/preview#install) with `pnpm install --frozen-lockfile` and `pnpm build` at the repository root. Use the workspace packages when trying these examples.
+These examples work with **v0.5.1** and **v0.5.2**. The v0.5.2 patch updates documentation only.
 
 ### Read the active context
 
@@ -71,6 +71,6 @@ export const User = model("User", schema);
 
 The context stores the latest 100 events. The default `serializeTraceEvents` header budget is 6,000 bytes. Keep event metadata small and exclude sensitive fields. If a query is missing, confirm the extended client or schema is used inside the active request before the response is sent.
 
-See the [Express middleware](https://traceora-web.vercel.app/docs/preview/express) or [Next.js integration](https://traceora-web.vercel.app/docs/preview/next).
+See the [Express middleware](https://traceora-web.vercel.app/docs/express) or [Next.js integration](https://traceora-web.vercel.app/docs/next).
 
-[Troubleshooting](https://traceora-web.vercel.app/docs/preview/troubleshooting) · [Version guide](https://traceora-web.vercel.app/docs/releases) · [MIT license](https://github.com/zuhaib-dev/traceora/blob/main/LICENSE) © [Zuhaib Rashid](https://zuhaibrashid.com)
+[Troubleshooting](https://traceora-web.vercel.app/docs/troubleshooting) · [Version guide](https://traceora-web.vercel.app/docs/releases) · [MIT license](https://github.com/zuhaib-dev/traceora/blob/main/LICENSE) © [Zuhaib Rashid](https://zuhaibrashid.com)

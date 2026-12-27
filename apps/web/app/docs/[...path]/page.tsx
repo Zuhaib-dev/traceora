@@ -1,13 +1,14 @@
+import { archiveVersion } from "../releases";
 import { catalog } from "../catalog";
 import { Guide, guideMetadata } from "../Guide";
 
 export const dynamicParams = false;
 export function generateStaticParams() {
-  return [false, true].flatMap((preview) =>
-    catalog(preview)
-      .filter((topic) => preview || topic.slug)
+  return [false, true].flatMap((archived) =>
+    catalog(archived)
+      .filter((topic) => archived || topic.slug)
       .map(({ slug }) => ({
-        path: [preview ? "preview" : "", slug].filter(Boolean),
+        path: [archived ? archiveVersion : "", slug].filter(Boolean),
       })),
   );
 }
@@ -15,12 +16,12 @@ export function generateStaticParams() {
 type Props = { params: Promise<{ path: string[] }> };
 async function resolveGuide({ params }: Props) {
   const { path } = await params;
-  const preview = path[0] === "preview";
-  return { preview, slug: path.slice(preview ? 1 : 0).join("/") };
+  const archived = path[0] === archiveVersion;
+  return { archived, slug: path.slice(archived ? 1 : 0).join("/") };
 }
 export async function generateMetadata(props: Props) {
-  const { slug, preview } = await resolveGuide(props);
-  return guideMetadata(slug, preview);
+  const { slug, archived } = await resolveGuide(props);
+  return guideMetadata(slug, archived);
 }
 export default async function TopicPage(props: Props) {
   return <Guide {...await resolveGuide(props)} />;

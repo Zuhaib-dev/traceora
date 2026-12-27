@@ -1,6 +1,6 @@
 {
   "name": "@traceora/express",
-  "version": "0.5.1",
+  "version": "0.5.2",
   "description": "Express middleware that connects API requests and backend events to the Traceora browser timeline during development.",
   "author": {
     "name": "Zuhaib Rashid",

@@ -23,6 +23,7 @@
     "format": "prettier --write \"**/*.{ts,tsx,md,json}\"",
     "clean": "pnpm --filter \"./packages/**\" run clean",
     "prepare": "husky",
+    "sync:release": "node scripts/sync-release.mjs",
     "check:packages": "node scripts/check-packages.mjs",
     "test:web": "tsc -p web-tests && playwright test --config playwright.web.config.ts",
     "test:e2e": "tsc -p e2e && playwright test"
@@ -58,7 +59,7 @@
     "url": "https://github.com/zuhaib-dev/traceora/issues"
   },
   "homepage": "https://traceora-web.vercel.app/",
-  "version": "0.5.1",
+  "version": "0.5.2",
   "lint-staged": {
     "*.{ts,tsx}": [
       "eslint --fix",

@@ -1,22 +1,22 @@
 # @traceora/vite-plugin
 
+[![@traceora/vite-plugin on npm](https://img.shields.io/npm/v/@traceora/vite-plugin?logo=npm&color=cb3837)](https://www.npmjs.com/package/@traceora/vite-plugin) [![@traceora/vite-plugin monthly downloads](https://img.shields.io/npm/dm/@traceora/vite-plugin?label=downloads%2Fmonth&color=007d76)](https://www.npmjs.com/package/@traceora/vite-plugin) [![MIT license](https://img.shields.io/npm/l/@traceora/vite-plugin?color=6355b5)](https://github.com/zuhaib-dev/traceora/blob/main/LICENSE)
+
 Add React lifecycle events and jump from an error frame to the source file in your editor.
 
-[Package guide](https://traceora-web.vercel.app/docs/vite-plugin) · [Source preview](https://traceora-web.vercel.app/docs/preview/vite-plugin) · [GitHub](https://github.com/zuhaib-dev/traceora/tree/main/packages/vite-plugin) · [Report an issue](https://github.com/zuhaib-dev/traceora/issues)
+[Package guide](https://traceora-web.vercel.app/docs/vite-plugin) · [GitHub](https://github.com/zuhaib-dev/traceora/tree/main/packages/vite-plugin) · [Report an issue](https://github.com/zuhaib-dev/traceora/issues)
 
 ## Install from npm
 
 Complete the [React quickstart](https://traceora-web.vercel.app/docs) first. Add the plugin as a development dependency to your Vite 5–8 project.
 
 ```bash
-npm install -D @traceora/vite-plugin@0.5.0
+npm install -D @traceora/vite-plugin
 ```
 
-**v0.5.0** · Guard the plugin with `command === "serve" && traceoraPlugin()` in Vite’s config callback. Set `TRACEORA_EDITOR=cursor` before starting Vite to choose Cursor. [Follow the published guide](https://traceora-web.vercel.app/docs/vite-plugin).
+## Usage
 
-## Work with v0.5.1 from source
-
-The examples below target the unpublished workspace. [Build it locally](https://traceora-web.vercel.app/docs/preview#install) with `pnpm install --frozen-lockfile` and `pnpm build` at the repository root. Use the workspace packages when trying these examples.
+These examples work with **v0.5.1** and **v0.5.2**. The v0.5.2 patch updates documentation only.
 
 ### Configure Vite
 
@@ -54,6 +54,6 @@ Use useComponentTrace manually for unsupported component shapes. If a component 
 
 The picker supports `code`, `code-insiders`, `codium`, `cursor`, `antigravity-ide`, `windsurf`, `zed`, `webstorm`, `idea` and `subl`. Use the executable alone for `TRACEORA_EDITOR`. Custom commands receive `--goto file:line:column`.
 
-If a file fails to open, check that the frame points inside the Vite project and that the CLI works in the same terminal. Restart Vite after changing environment variables. The plugin runs during development serve only. See the [React provider setup](https://traceora-web.vercel.app/docs/preview/react).
+If a file fails to open, check that the frame points inside the Vite project and that the CLI works in the same terminal. Restart Vite after changing environment variables. The plugin runs during development serve only. See the [React provider setup](https://traceora-web.vercel.app/docs/react).
 
-[Troubleshooting](https://traceora-web.vercel.app/docs/preview/troubleshooting) · [Version guide](https://traceora-web.vercel.app/docs/releases) · [MIT license](https://github.com/zuhaib-dev/traceora/blob/main/LICENSE) © [Zuhaib Rashid](https://zuhaibrashid.com)
+[Troubleshooting](https://traceora-web.vercel.app/docs/troubleshooting) · [Version guide](https://traceora-web.vercel.app/docs/releases) · [MIT license](https://github.com/zuhaib-dev/traceora/blob/main/LICENSE) © [Zuhaib Rashid](https://zuhaibrashid.com)

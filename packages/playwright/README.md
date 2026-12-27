@@ -1,22 +1,22 @@
 # @traceora/playwright
 
+[![@traceora/playwright on npm](https://img.shields.io/npm/v/@traceora/playwright?logo=npm&color=cb3837)](https://www.npmjs.com/package/@traceora/playwright) [![@traceora/playwright monthly downloads](https://img.shields.io/npm/dm/@traceora/playwright?label=downloads%2Fmonth&color=007d76)](https://www.npmjs.com/package/@traceora/playwright) [![MIT license](https://img.shields.io/npm/l/@traceora/playwright?color=6355b5)](https://github.com/zuhaib-dev/traceora/blob/main/LICENSE)
+
 Attach a JSON timeline to unexpected Playwright results and reopen the report in Traceora DevTools.
 
-[Package guide](https://traceora-web.vercel.app/docs/playwright) · [Source preview](https://traceora-web.vercel.app/docs/preview/playwright) · [GitHub](https://github.com/zuhaib-dev/traceora/tree/main/packages/playwright) · [Report an issue](https://github.com/zuhaib-dev/traceora/issues)
+[Package guide](https://traceora-web.vercel.app/docs/playwright) · [GitHub](https://github.com/zuhaib-dev/traceora/tree/main/packages/playwright) · [Report an issue](https://github.com/zuhaib-dev/traceora/issues)
 
 ## Install from npm
 
 Install beside @playwright/test. Run against an instrumented app with the provider enabled for the test environment.
 
 ```bash
-npm install -D @traceora/playwright@0.5.0
+npm install -D @traceora/playwright
 ```
 
-**v0.5.0** · Pass a single open page. See the published guide for the `testInfo.status` TypeScript adapter. [Follow the published guide](https://traceora-web.vercel.app/docs/playwright).
+## Usage
 
-## Work with v0.5.1 from source
-
-The examples below target the unpublished workspace. [Build it locally](https://traceora-web.vercel.app/docs/preview#install) with `pnpm install --frozen-lockfile` and `pnpm build` at the repository root. Use the workspace packages when trying these examples.
+These examples work with **v0.5.1** and **v0.5.2**. The v0.5.2 patch updates documentation only.
 
 ### Capture a failed test
 
@@ -46,6 +46,6 @@ Temporarily set onlyOnFailure to false, visit the instrumented app and run a tes
 | `onlyOnFailure` | `true`  | Skip results where status matches expectedStatus.                          |
 | `maxEvents`     | `1000`  | Keep the latest events per page, up to 5,000 within the report size limit. |
 
-The helper resolves to `true` when at least one report was attached. If none appear, check the [browser provider](https://traceora-web.vercel.app/docs/preview/react) is enabled, interactions have run and pages are open. The helper reads the live browser buffer. Keep artifacts private and [review the JSON](https://traceora-web.vercel.app/docs/preview/reports) before sharing.
+The helper resolves to `true` when at least one report was attached. If none appear, check the [browser provider](https://traceora-web.vercel.app/docs/react) is enabled, interactions have run and pages are open. The helper reads the live browser buffer. Keep artifacts private and [review the JSON](https://traceora-web.vercel.app/docs/reports) before sharing.
 
-[Troubleshooting](https://traceora-web.vercel.app/docs/preview/troubleshooting) · [Version guide](https://traceora-web.vercel.app/docs/releases) · [MIT license](https://github.com/zuhaib-dev/traceora/blob/main/LICENSE) © [Zuhaib Rashid](https://zuhaibrashid.com)
+[Troubleshooting](https://traceora-web.vercel.app/docs/troubleshooting) · [Version guide](https://traceora-web.vercel.app/docs/releases) · [MIT license](https://github.com/zuhaib-dev/traceora/blob/main/LICENSE) © [Zuhaib Rashid](https://zuhaibrashid.com)

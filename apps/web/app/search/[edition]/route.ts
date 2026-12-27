@@ -4,16 +4,16 @@ import { url } from "../../docs/releases";
 export const dynamic = "force-static";
 export const dynamicParams = false;
 export function generateStaticParams() {
-  return [{ edition: "stable" }, { edition: "preview" }];
+  return [{ edition: "stable" }, { edition: "archived" }];
 }
 export async function GET(
   _request: Request,
   { params }: { params: Promise<{ edition: string }> },
 ) {
-  const preview = (await params).edition === "preview";
+  const archived = (await params).edition === "archived";
   return Response.json(
-    catalog(preview).flatMap((topic) => {
-      const href = url(topic.slug, preview);
+    catalog(archived).flatMap((topic) => {
+      const href = url(topic.slug, archived);
       return [
         {
           href,

@@ -1,22 +1,22 @@
 # @traceora/react
 
+[![@traceora/react on npm](https://img.shields.io/npm/v/@traceora/react?logo=npm&color=cb3837)](https://www.npmjs.com/package/@traceora/react) [![@traceora/react monthly downloads](https://img.shields.io/npm/dm/@traceora/react?label=downloads%2Fmonth&color=007d76)](https://www.npmjs.com/package/@traceora/react) [![MIT license](https://img.shields.io/npm/l/@traceora/react?color=6355b5)](https://github.com/zuhaib-dev/traceora/blob/main/LICENSE)
+
 Capture component activity, browser errors and network requests with a single provider in React 18 or 19.
 
-[Package guide](https://traceora-web.vercel.app/docs/react) · [Source preview](https://traceora-web.vercel.app/docs/preview/react) · [GitHub](https://github.com/zuhaib-dev/traceora/tree/main/packages/react) · [Report an issue](https://github.com/zuhaib-dev/traceora/issues)
+[Package guide](https://traceora-web.vercel.app/docs/react) · [GitHub](https://github.com/zuhaib-dev/traceora/tree/main/packages/react) · [Report an issue](https://github.com/zuhaib-dev/traceora/issues)
 
 ## Install from npm
 
 Start with a Vite app running React and React DOM 18 or 19. Install both packages from the app directory.
 
 ```bash
-npm install @traceora/core@0.5.0 @traceora/react@0.5.0
+npm install @traceora/core @traceora/react
 ```
 
-**v0.5.0** · Wrap your root in `<TraceoraProvider>` and read `useTraceora().getAll()` in a component. Mounting the old panel can cause repeated renders. [Follow the published guide](https://traceora-web.vercel.app/docs/react).
+## Usage
 
-## Work with v0.5.1 from source
-
-The examples below target the unpublished workspace. [Build it locally](https://traceora-web.vercel.app/docs/preview#install) with `pnpm install --frozen-lockfile` and `pnpm build` at the repository root. Use the workspace packages when trying these examples.
+These examples work with **v0.5.1** and **v0.5.2**. The v0.5.2 patch updates documentation only.
 
 ### Wrap your app
 
@@ -106,6 +106,6 @@ Keep one provider mounted across routes. Use a separate `storageKey` for each pr
 
 Headers, request bodies, state snapshots and stack traces stay out of saved summaries. Paths and labels can still contain personal details. Review reports before sharing.
 
-See the [panel walkthrough](https://traceora-web.vercel.app/docs/preview/devtools), [editor setup](https://traceora-web.vercel.app/docs/preview/vite-plugin) and [store integration](https://traceora-web.vercel.app/docs/preview/state).
+See the [panel walkthrough](https://traceora-web.vercel.app/docs/devtools), [editor setup](https://traceora-web.vercel.app/docs/vite-plugin) and [store integration](https://traceora-web.vercel.app/docs/state).
 
-[Troubleshooting](https://traceora-web.vercel.app/docs/preview/troubleshooting) · [Version guide](https://traceora-web.vercel.app/docs/releases) · [MIT license](https://github.com/zuhaib-dev/traceora/blob/main/LICENSE) © [Zuhaib Rashid](https://zuhaibrashid.com)
+[Troubleshooting](https://traceora-web.vercel.app/docs/troubleshooting) · [Version guide](https://traceora-web.vercel.app/docs/releases) · [MIT license](https://github.com/zuhaib-dev/traceora/blob/main/LICENSE) © [Zuhaib Rashid](https://zuhaibrashid.com)

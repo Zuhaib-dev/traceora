@@ -1,6 +1,6 @@
 {
   "name": "@traceora/node",
-  "version": "0.5.1",
+  "version": "0.5.2",
   "description": "Request-scoped Node.js tracing with AsyncLocalStorage, Prisma query timings and Mongoose instrumentation.",
   "author": {
     "name": "Zuhaib Rashid",

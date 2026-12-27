@@ -29,7 +29,7 @@ import {
 } from "lucide-react";
 import { pageMetadata } from "../metadata";
 import { catalog, type Topic } from "./catalog";
-import { published, previewVersion, repo, site, url } from "./releases";
+import { published, archiveVersion, repo, site, url } from "./releases";
 import { Copy, Install, Menu, Search, Theme, Toc, Versions } from "./Controls";
 import "./docs.css";
 
@@ -53,29 +53,29 @@ const icons: Record<string, typeof Box> = {
   releases: History,
 };
 
-export function guideMetadata(slug: string, preview: boolean) {
-  const topic = catalog(preview).find((item) => item.slug === slug);
+export function guideMetadata(slug: string, archived: boolean) {
+  const topic = catalog(archived).find((item) => item.slug === slug);
   if (!topic) notFound();
   const name =
     topic.group === "Packages" ? topic.title + " integration" : topic.title;
   return pageMetadata(
-    url(slug, preview),
+    url(slug, archived),
     name +
       " | Traceora Docs v" +
-      (preview ? previewVersion + " Preview" : published),
+      (archived ? archiveVersion + " Archive" : published),
     topic.summary,
-    preview,
+    archived,
   );
 }
 
 function Navigation({
   topics,
   slug,
-  preview,
+  archived,
 }: {
   topics: Topic[];
   slug: string;
-  preview: boolean;
+  archived: boolean;
 }) {
   return (
     <nav className="doc-nav" aria-label="Documentation">
@@ -90,7 +90,7 @@ function Navigation({
                 <Link
                   prefetch={false}
                   key={item.slug}
-                  href={url(item.slug, preview)}
+                  href={url(item.slug, archived)}
                   aria-current={item.slug === slug ? "page" : undefined}
                 >
                   <Icon size={16} />
@@ -104,19 +104,19 @@ function Navigation({
   );
 }
 
-export function Guide({ slug, preview }: { slug: string; preview: boolean }) {
-  const topics = catalog(preview);
+export function Guide({ slug, archived }: { slug: string; archived: boolean }) {
+  const topics = catalog(archived);
   const index = topics.findIndex((item) => item.slug === slug);
   const topic = topics[index];
   if (!topic) notFound();
-  const nav = <Navigation {...{ topics, slug, preview }} />;
-  const current = preview ? previewVersion : published;
+  const nav = <Navigation {...{ topics, slug, archived }} />;
+  const current = archived ? archiveVersion : published;
   const structured = {
     "@context": "https://schema.org",
     "@type": "TechArticle",
     headline: topic.title,
     description: topic.summary,
-    url: site + url(slug, preview),
+    url: site + url(slug, archived),
     inLanguage: "en",
     about: {
       "@type": "SoftwareSourceCode",
@@ -152,13 +152,13 @@ export function Guide({ slug, preview }: { slug: string; preview: boolean }) {
           <span className="docs-label">Docs</span>
           <Versions
             current={current}
-            preview={preview}
+            archived={archived}
             stableLink={url(slug)}
-            previewLink={url(slug, true)}
+            archiveLink={url(slug, true)}
             published={published}
-            source={previewVersion}
+            archiveVersion={archiveVersion}
           />
-          <Search key={current} preview={preview} />
+          <Search key={current} archived={archived} />
           <a className="docs-git" href={repo} aria-label="Traceora on GitHub">
             <FolderGit2 size={17} />
             <span>GitHub</span>
@@ -180,11 +180,12 @@ export function Guide({ slug, preview }: { slug: string; preview: boolean }) {
           </div>
           <h1>{topic.title}</h1>
           <p className="docs-lede">{topic.summary}</p>
-          {preview && (
+          {archived && (
             <div className="docs-note">
               <Info size={17} />
               <span>
-                Source preview v{current}. For npm installs, use the{" "}
+                Archived instructions for v{current}. For the current release,
+                see the{" "}
                 <Link prefetch={false} href={url(slug)}>
                   v{published} guide
                 </Link>
@@ -195,15 +196,15 @@ export function Guide({ slug, preview }: { slug: string; preview: boolean }) {
           {!slug && (
             <p className="docs-also">
               Using{" "}
-              <Link prefetch={false} href={url("next", preview)}>
+              <Link prefetch={false} href={url("next", archived)}>
                 Next.js
               </Link>{" "}
               or{" "}
-              <Link prefetch={false} href={url("express", preview)}>
+              <Link prefetch={false} href={url("express", archived)}>
                 Express
               </Link>
               ?{" "}
-              <Link prefetch={false} href={url("installation", preview)}>
+              <Link prefetch={false} href={url("installation", archived)}>
                 Choose your stack <ArrowRight size={14} />
               </Link>
             </p>
@@ -225,7 +226,7 @@ export function Guide({ slug, preview }: { slug: string; preview: boolean }) {
                 <a href={"#" + s.id}>{s.title}</a>
               </h2>
               <p>{s.text}</p>
-              {preview && slug === "devtools" && i === 0 && (
+              {!archived && slug === "devtools" && i === 0 && (
                 <img
                   loading="lazy"
                   decoding="async"
@@ -239,10 +240,10 @@ export function Guide({ slug, preview }: { slug: string; preview: boolean }) {
               )}
               {s.id === "verify" && (!slug || slug === "react") && (
                 <div className="doc-pkgs">
-                  <Link prefetch={false} href={url("express", preview)}>
+                  <Link prefetch={false} href={url("express", archived)}>
                     Connect Express <ArrowRight size={14} />
                   </Link>
-                  <Link prefetch={false} href={url("next", preview)}>
+                  <Link prefetch={false} href={url("next", archived)}>
                     Connect Next.js <ArrowRight size={14} />
                   </Link>
                 </div>
@@ -284,12 +285,12 @@ export function Guide({ slug, preview }: { slug: string; preview: boolean }) {
                   <Info size={17} />
                   <span>
                     {s.note}
-                    {!preview &&
+                    {archived &&
                       (s.id === "provider" || s.id === "inspect") && (
                         <>
                           {" "}
-                          <Link prefetch={false} href={url("devtools", true)}>
-                            Explore the preview
+                          <Link prefetch={false} href={url("devtools")}>
+                            Open the current guide
                           </Link>
                         </>
                       )}
@@ -305,7 +306,7 @@ export function Guide({ slug, preview }: { slug: string; preview: boolean }) {
                 .map((t) => (
                   <Link
                     prefetch={false}
-                    href={url(t.slug, preview)}
+                    href={url(t.slug, archived)}
                     key={t.slug}
                   >
                     @traceora/{t.slug}
@@ -319,7 +320,7 @@ export function Guide({ slug, preview }: { slug: string; preview: boolean }) {
               {topics[index - 1] && (
                 <Link
                   prefetch={false}
-                  href={url(topics[index - 1].slug, preview)}
+                  href={url(topics[index - 1].slug, archived)}
                 >
                   <small>Previous</small>
                   <ArrowLeft size={15} />
@@ -330,7 +331,7 @@ export function Guide({ slug, preview }: { slug: string; preview: boolean }) {
                 <Link
                   prefetch={false}
                   className="docs-next"
-                  href={url(topics[index + 1].slug, preview)}
+                  href={url(topics[index + 1].slug, archived)}
                 >
                   <small>Next</small>
                   {topics[index + 1].title}
@@ -345,7 +346,7 @@ export function Guide({ slug, preview }: { slug: string; preview: boolean }) {
         </main>
         <aside className="docs-side">
           <Toc
-            key={slug + preview}
+            key={slug + archived}
             sections={topic.sections.map(({ id, title }) => ({ id, title }))}
           />
           <div className="resources">
@@ -359,7 +360,7 @@ export function Guide({ slug, preview }: { slug: string; preview: boolean }) {
               Package source
               <ArrowUpRight size={13} />
             </a>
-            <Link prefetch={false} href={url("releases", preview)}>
+            <Link prefetch={false} href={url("releases", archived)}>
               <History size={15} />
               Version guide
             </Link>

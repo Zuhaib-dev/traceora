@@ -2,20 +2,24 @@
 <h1 align="center">Traceora</h1>
 <p align="center">Follow a React click through a request, a database query and a state change.</p>
 <p align="center">
+<a href="https://www.npmjs.com/package/@traceora/core"><img alt="@traceora/core on npm" src="https://img.shields.io/npm/v/@traceora/core?label=core%20npm&amp;logo=npm&amp;color=cb3837" /></a>
+<a href="https://www.npmjs.com/package/@traceora/core"><img alt="@traceora/core monthly downloads" src="https://img.shields.io/npm/dm/@traceora/core?label=core%20downloads%2Fmonth&amp;color=007d76" /></a>
+<a href="https://github.com/zuhaib-dev/traceora/blob/main/LICENSE"><img alt="MIT license" src="https://img.shields.io/npm/l/@traceora/core?color=6355b5" /></a>
+<a href="https://github.com/zuhaib-dev/traceora/actions/workflows/ci.yml"><img alt="CI status" src="https://img.shields.io/github/actions/workflow/status/zuhaib-dev/traceora/ci.yml?branch=main&amp;label=CI" /></a>
+</p>
+<p align="center">
 <a href="https://traceora-web.vercel.app/docs">Quickstart</a> · <a href="https://traceora-web.vercel.app/docs/installation">Choose your stack</a> · <a href="./examples/react-vite/README.md">Playground</a> · <a href="https://github.com/zuhaib-dev/traceora/issues">Issues</a> · <a href="./CONTRIBUTING.md">Contributing</a>
 </p>
 
 Traceora records a bounded timeline in your app. Pass a trace handle into the work you want to follow, inspect slow or failed requests and export a JSON report for a teammate. No Traceora account or hosted collector is required.
 
-**npm v0.5.0** · [Published guides](https://traceora-web.vercel.app/docs) use the browser console to avoid a React panel render loop.
+Since v0.5.1, [DevTools](https://traceora-web.vercel.app/docs/devtools) runs outside the profiled React tree, restores tab history and supports automatic editor detection with the Vite plugin.
 
-**Source v0.5.1** · [Preview guides](https://traceora-web.vercel.app/docs/preview) cover the isolated panel, tab history and automatic editor detection. This version has not been published.
+![Traceora DevTools showing a failed checkout, the server error and HTTP 400 in one timeline](./apps/web/public/traceora-devtools.png)
 
-![Traceora v0.5.1 preview showing a failed checkout, the server error and HTTP 400 in one timeline](./apps/web/public/traceora-devtools.png)
+## Try the playground locally
 
-## Try the preview locally
-
-From a v0.5.1 checkout with Node.js 22 and pnpm 12.6.0, build the packages and start the example API.
+From a repository checkout with Node.js 22 and pnpm 12.6.0, build the packages and start the example API.
 
 ```bash
 pnpm install --frozen-lockfile
@@ -30,7 +34,7 @@ In another terminal, run `pnpm --filter react-vite dev`. Open Vite’s local URL
 For an existing Vite project using React and React DOM 18 or 19, install the published packages.
 
 ```bash
-npm install @traceora/core@0.5.0 @traceora/react@0.5.0
+npm install @traceora/core @traceora/react
 ```
 
 ### Wrap your app
@@ -45,15 +49,13 @@ import { TraceoraProvider, TraceoraErrorBoundary } from "@traceora/react";
 import App from "./App";
 
 createRoot(document.getElementById("root")!).render(
-  <TraceoraProvider>
+  <TraceoraProvider config={{ devtools: true, storageKey: "my-app" }}>
     <TraceoraErrorBoundary>
       <App />
     </TraceoraErrorBoundary>
   </TraceoraProvider>,
 );
 ```
-
-> In v0.5.0, mounting TraceoraDevtools can cause a render loop. This example reads events in the console. Use the v0.5.1 preview to try the fixed panel.
 
 ### Trace a button click
 
@@ -62,11 +64,10 @@ Render this button in App. Replace /api/users with a GET endpoint in your app. T
 **src/LoadUsers.tsx**
 
 ```tsx
-import { useTrace, useTraceora } from "@traceora/react";
+import { useTrace } from "@traceora/react";
 
 export function LoadUsers() {
   const startTrace = useTrace();
-  const emitter = useTraceora();
 
   async function load() {
     const trace = startTrace("Load users");
@@ -76,16 +77,13 @@ export function LoadUsers() {
       source: "Users request finished",
       metadata: { status: response.status },
     });
-    console.table(
-      emitter.getAll().filter((event) => event.traceId === trace.traceId),
-    );
   }
 
   return <button onClick={load}>Load users</button>;
 }
 ```
 
-Start your Vite development server, open the browser console and click Load users. Look for USER_INTERACTION, NETWORK_REQUEST, NETWORK_RESPONSE and STATE_CHANGE with one traceId. If the request returns 404, check the endpoint path. Use only trusted endpoints with `trace.fetch`. To trace server work, add the [Express middleware](https://traceora-web.vercel.app/docs/express) or a [Next.js Route Handler](https://traceora-web.vercel.app/docs/next).
+Start your app, click **Load users** and open Traceora. Select the click to inspect its request and status update in the same timeline.
 
 ## Packages
 
@@ -101,7 +99,7 @@ Start your Vite development server, open the browser console and click Load user
 
 ## Debugging workflows
 
-- [Inspect a trace](https://traceora-web.vercel.app/docs/preview/devtools) and compare a real response with a local mock.
+- [Inspect a trace](https://traceora-web.vercel.app/docs/devtools) and compare a real response with a local mock.
 - [Inspect a state change](https://traceora-web.vercel.app/docs/state) without copying the entire store.
 - [Check slow requests](https://traceora-web.vercel.app/docs/performance) and send spans to your own OpenTelemetry adapter.
 - [Save a report](https://traceora-web.vercel.app/docs/reports) or [attach it to a Playwright failure](https://traceora-web.vercel.app/docs/playwright).
@@ -109,7 +107,7 @@ Start your Vite development server, open the browser console and click Load user
 
 ## Data and privacy
 
-Request bodies, headers and database arguments are excluded by default. In the preview, the React provider can retain 200 recent event summaries in the same tab. Set `persistHistory: false` to keep events in memory only. Review paths, error messages and application metadata before sharing reports. Use trusted development environments for the server adapters and editor bridge.
+Request bodies, headers and database arguments are excluded by default. The React provider can retain 200 recent event summaries in the same tab. Set `persistHistory: false` to keep events in memory only. Review paths, error messages and application metadata before sharing reports. Use trusted development environments for the server adapters and editor bridge.
 
 ## Contribute
 

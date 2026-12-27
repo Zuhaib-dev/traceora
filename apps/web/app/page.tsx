@@ -1,7 +1,7 @@
 import { ArrowRight, GitBranch, Hexagon, X } from "lucide-react";
 import { Navigation, Setup, WatchDemo } from "./HomeControls";
 import { pageMetadata } from "./metadata";
-import { site, published, previewVersion, repo } from "./docs/releases";
+import { site, published, repo } from "./docs/releases";
 import { catalog } from "./docs/catalog";
 
 const description =
@@ -94,7 +94,7 @@ export default function Page() {
         <figure className="min-w-0">
           <a
             className="block rounded-xl border border-primary/20 bg-primary/5 p-1.5 shadow-2xl shadow-primary/5 sm:p-2.5 hover:border-primary/50"
-            href="/docs/preview/devtools"
+            href="/docs/devtools"
           >
             <img
               src="/traceora-devtools.png"
@@ -106,12 +106,8 @@ export default function Page() {
           </a>
           <figcaption className="mt-4 flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
             <span>Playground · HTTP 400 on checkout</span>
-            <a
-              className="text-primary hover:underline"
-              href="/docs/preview/devtools"
-            >
-              DevTools v{previewVersion} preview{" "}
-              <ArrowRight className="inline size-3" />
+            <a className="text-primary hover:underline" href="/docs/devtools">
+              DevTools v{published} <ArrowRight className="inline size-3" />
             </a>
           </figcaption>
         </figure>

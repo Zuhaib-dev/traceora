@@ -1,22 +1,22 @@
 # @traceora/core
 
+[![@traceora/core on npm](https://img.shields.io/npm/v/@traceora/core?logo=npm&color=cb3837)](https://www.npmjs.com/package/@traceora/core) [![@traceora/core monthly downloads](https://img.shields.io/npm/dm/@traceora/core?label=downloads%2Fmonth&color=007d76)](https://www.npmjs.com/package/@traceora/core) [![MIT license](https://img.shields.io/npm/l/@traceora/core?color=6355b5)](https://github.com/zuhaib-dev/traceora/blob/main/LICENSE)
+
 Create traces, collect events and instrument browser requests without a UI framework.
 
-[Package guide](https://traceora-web.vercel.app/docs/core) · [Source preview](https://traceora-web.vercel.app/docs/preview/core) · [GitHub](https://github.com/zuhaib-dev/traceora/tree/main/packages/core) · [Report an issue](https://github.com/zuhaib-dev/traceora/issues)
+[Package guide](https://traceora-web.vercel.app/docs/core) · [GitHub](https://github.com/zuhaib-dev/traceora/tree/main/packages/core) · [Report an issue](https://github.com/zuhaib-dev/traceora/issues)
 
 ## Install from npm
 
 Use the runtime directly in a browser or a Node.js app with Web Crypto.
 
 ```bash
-npm install @traceora/core@0.5.0
+npm install @traceora/core
 ```
 
-**v0.5.0** · Use `new EventEmitter(new EventStore(500))` to create a local timeline. In v0.5.0, only call `trace.fetch` with trusted URLs. [Follow the published guide](https://traceora-web.vercel.app/docs/core).
+## Usage
 
-## Work with v0.5.1 from source
-
-The examples below target the unpublished workspace. [Build it locally](https://traceora-web.vercel.app/docs/preview#install) with `pnpm install --frozen-lockfile` and `pnpm build` at the repository root. Use the workspace packages when trying these examples.
+These examples work with **v0.5.1** and **v0.5.2**. The v0.5.2 patch updates documentation only.
 
 ### Create an event store
 
@@ -107,8 +107,8 @@ export function snapshot(emitter: EventEmitter) {
 ### More instrumentation
 
 - Use `setupErrorInstrumentation`, `setupConsoleInstrumentation`, `setupRouterInstrumentation` or `setupWebVitals` in a browser. Dispose each listener on teardown.
-- [Select state snapshots](https://traceora-web.vercel.app/docs/preview/state) with `instrumentStore` and omit sensitive paths.
-- Use `analyzeTracePerformance` to find slow events, then [convert events to OpenTelemetry spans](https://traceora-web.vercel.app/docs/preview/performance).
-- [Review JSON reports](https://traceora-web.vercel.app/docs/preview/reports) before sharing. Imports accept version 1 of the report format, up to 2 MiB and 5,000 events.
+- [Select state snapshots](https://traceora-web.vercel.app/docs/state) with `instrumentStore` and omit sensitive paths.
+- Use `analyzeTracePerformance` to find slow events, then [convert events to OpenTelemetry spans](https://traceora-web.vercel.app/docs/performance).
+- [Review JSON reports](https://traceora-web.vercel.app/docs/reports) before sharing. Imports accept version 1 of the report format, up to 2 MiB and 5,000 events.
 
-[Troubleshooting](https://traceora-web.vercel.app/docs/preview/troubleshooting) · [Version guide](https://traceora-web.vercel.app/docs/releases) · [MIT license](https://github.com/zuhaib-dev/traceora/blob/main/LICENSE) © [Zuhaib Rashid](https://zuhaibrashid.com)
+[Troubleshooting](https://traceora-web.vercel.app/docs/troubleshooting) · [Version guide](https://traceora-web.vercel.app/docs/releases) · [MIT license](https://github.com/zuhaib-dev/traceora/blob/main/LICENSE) © [Zuhaib Rashid](https://zuhaibrashid.com)

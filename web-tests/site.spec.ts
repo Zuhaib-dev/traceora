@@ -5,7 +5,7 @@ import { test, expect } from "@playwright/test";
 import { catalog } from "../apps/web/app/docs/catalog";
 import {
   published,
-  previewVersion,
+  archiveVersion,
   site,
   url,
   packages,
@@ -46,7 +46,7 @@ test("sitemap lists every public page with unique search and sharing metadata", 
     expect(html).toMatch(/name="description" content="[^"]+"/);
     expect(html.match(/<h1[ >]/g)?.length).toBe(1);
     expect(html.includes('name="robots" content="noindex')).toBe(
-      path.startsWith("/docs/preview"),
+      path.startsWith("/docs/0.5.0"),
     );
     const title = html.match(/<title>([^<]+)<\/title>/)?.[1];
     expect(title).toContain("Traceora");
@@ -78,22 +78,21 @@ test("sitemap lists every public page with unique search and sharing metadata", 
   expect((await request.get("/docs/missing")).status()).toBe(404);
 });
 
-test("all packages have versioned, searchable instructions and no preview install commands", async ({
+test("all packages have versioned, searchable instructions for both releases", async ({
   request,
 }) => {
-  for (const preview of [false, true]) {
+  for (const archived of [false, true]) {
     const index = await (
-      await request.get("/search/" + (preview ? "preview" : "stable"))
+      await request.get("/search/" + (archived ? "archived" : "stable"))
     ).json();
     for (const pkg of packages) {
-      const topic = catalog(preview).find((t) => t.slug === pkg.slug)!;
+      const topic = catalog(archived).find((t) => t.slug === pkg.slug)!;
       expect(index).toContainEqual(
-        expect.objectContaining({ href: url(pkg.slug, preview) }),
+        expect.objectContaining({ href: url(pkg.slug, archived) }),
       );
-      expect(pkg.version).toEqual(previewVersion);
-      if (preview) expect(topic.sections[0].install).toBeUndefined();
-      else
-        expect(topic.sections[0].install).toContain(pkg.name + "@" + published);
+      expect(topic.sections[0].install).toContain(
+        pkg.name + "@" + (archived ? archiveVersion : published),
+      );
     }
   }
 });
@@ -117,14 +116,15 @@ test("quickstart copies the selected command and switches versions in place", as
     .getByRole("link", { name: "React", exact: true })
     .click();
   await expect(page.locator(".install code")).toHaveText(/pnpm add/);
+  await expect(page.locator("#provider code")).toContainText("devtools: true");
   await page.locator("#provider h2 a").click();
   await page.locator(".doc-versions summary").click();
   await page
     .locator(".doc-versions")
-    .getByText(/preview/)
+    .getByText(/archived/)
     .click();
-  await expect(page).toHaveURL(/docs\/preview\/react#provider$/);
-  await expect(page.locator("#provider code")).toContainText("devtools: true");
+  await expect(page).toHaveURL(/docs\/0\.5\.0\/react#provider$/);
+  await expect(page.locator("#trace code")).toContainText("console.table");
   await page.getByRole("button", { name: "Use light theme" }).click();
   await page.reload();
   await expect(page.locator(".docs")).toHaveClass(/docs-light/);
@@ -169,7 +169,7 @@ test("desktop and phone layouts fit, with working navigation and deferred video"
       "/features",
       "/blogs",
       "/docs",
-      "/docs/preview/express",
+      "/docs/0.5.0/express",
       "/docs/react",
     ]) {
       await page.goto(path);
@@ -204,8 +204,8 @@ test("desktop and phone layouts fit, with working navigation and deferred video"
         .evaluate((img: HTMLImageElement) => img.naturalWidth),
     )
     .toBeGreaterThan(0);
-  await page.getByRole("link", { name: /DevTools v.*preview/ }).click();
-  await expect(page).toHaveURL(/docs\/preview\/devtools$/);
+  await page.getByRole("link", { name: /DevTools v/ }).click();
+  await expect(page).toHaveURL(/docs\/devtools$/);
   await page.goto("/");
   await page.getByRole("button", { name: "See how it works" }).click();
   await expect(page.getByRole("dialog")).toBeVisible();
@@ -218,9 +218,9 @@ test("desktop and phone layouts fit, with working navigation and deferred video"
 
 test("READMEs and package homepages point to real guides with matching versions", () => {
   const paths = new Set(
-    [false, true].flatMap((preview) =>
-      catalog(preview).flatMap((topic) => {
-        const href = url(topic.slug, preview);
+    [false, true].flatMap((archived) =>
+      catalog(archived).flatMap((topic) => {
+        const href = url(topic.slug, archived);
         return [href, ...topic.sections.map((s) => href + "#" + s.id)];
       }),
     ),
@@ -236,13 +236,25 @@ test("READMEs and package homepages point to real guides with matching versions"
     expect(manifest.homepage).toBe(site + url(slug));
     const file = folder + "/README.md";
     const markdown = readFileSync(file, "utf8");
-    expect(markdown).toContain(name + "@" + published);
+    expect(
+      markdown
+        .split("\n")
+        .some(
+          (line) =>
+            line.startsWith("npm install ") && line.split(" ").includes(name),
+        ),
+    ).toBe(true);
+    for (const badge of ["v", "dm", "l"])
+      expect(markdown).toContain(
+        "https://img.shields.io/npm/" + badge + "/" + name + "?",
+      );
     expect(markdown).toContain("v" + version);
-    expect(markdown).toContain(site + url(slug, true));
+    expect(markdown).toContain(site + url(slug));
     files.push(file);
   }
   for (const file of files) {
     const markdown = readFileSync(file, "utf8");
+    expect(markdown).not.toMatch(/\/docs\/preview|unpublished|@0\.5\.0/);
     for (const [, href] of markdown.matchAll(
       /(?:\]\(|href="|src=")([^"\s)]+)/g,
     )) {
@@ -260,8 +272,8 @@ test("READMEs and package homepages point to real guides with matching versions"
   }
 });
 test("TypeScript and JSX examples parse and show the correct React setup", () => {
-  for (const preview of [false, true]) {
-    const topics = catalog(preview);
+  for (const archived of [false, true]) {
+    const topics = catalog(archived);
     for (const topic of topics)
       for (const section of topic.sections) {
         if (!section.code || section.file?.startsWith("Terminal")) continue;
@@ -282,8 +294,8 @@ test("TypeScript and JSX examples parse and show the correct React setup", () =>
         ).toEqual([]);
       }
     const quickstart = topics[0].sections.map((s) => s.code).join("\n");
-    expect(quickstart.includes("devtools: true")).toBe(preview);
-    expect(quickstart.includes("console.table")).toBe(!preview);
+    expect(quickstart.includes("devtools: true")).toBe(!archived);
+    expect(quickstart.includes("console.table")).toBe(archived);
     expect(quickstart).not.toContain("<TraceoraDevtools");
   }
 });
@@ -298,4 +310,10 @@ test("guide cards and feature links open the selected topic", async ({
   await page.getByRole("button", { name: "State changes" }).click();
   await page.getByRole("link", { name: "See it in the docs" }).click();
   await expect(page).toHaveURL(/docs\/state$/);
+});
+
+test("old preview links open the current guide", async ({ page }) => {
+  await page.goto("/docs/preview/react#provider");
+  await expect(page).toHaveURL(/docs\/react#provider$/);
+  await expect(page.locator("#provider code")).toContainText("devtools: true");
 });
