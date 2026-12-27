@@ -1,5 +1,7 @@
 # Traceora documentation
 
+For maintainers, the [v1.0 Phase 0 plan](./v1-phase-0.md) covers proposed architecture, migration and release checks.
+
 [npm quickstart](https://traceora-web.vercel.app/docs) · [Version guide](https://traceora-web.vercel.app/docs/releases) · [Local playground](../examples/react-vite/README.md)
 
 ## Choose a guide
