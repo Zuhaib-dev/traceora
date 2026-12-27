@@ -1,41 +1,22 @@
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { createRequire } from "node:module";
-import { join } from "node:path";
+import { releasePackages } from "./release-packages.mjs";
+import { checkConsumer } from "../compatibility/check-consumer.mjs";
+import { join, posix } from "node:path";
+import ts from "typescript";
 import assert from "node:assert/strict";
 
-const requireReact = createRequire(
-  new URL("../packages/react/package.json", import.meta.url),
-);
-const react = requireReact("react");
-const { renderToString } = requireReact("react-dom/server");
-for (const pkg of [
-  requireReact("./dist/index.js"),
-  await import("../packages/react/dist/index.mjs"),
-]) {
-  const element = react.createElement(
-    pkg.TraceoraProvider,
-    { config: { enabled: true, devtools: true } },
-    react.createElement("div", null, "Hello"),
-  );
-  assert.equal(renderToString(element), "<div>Hello</div>");
-}
-
+const { version, packages } = releasePackages();
 const dir = mkdtempSync(join(tmpdir(), "traceora-pack-"));
 try {
-  const names = readdirSync("packages", { withFileTypes: true })
-    .filter((d) => d.isDirectory())
-    .map((d) => d.name);
-  const version = JSON.parse(readFileSync("package.json", "utf8")).version;
   execFileSync("pnpm", [
-    "--filter",
-    "./packages/**",
+    ...packages.flatMap(({ name }) => ["--filter", name]),
     "pack",
     "--pack-destination",
     dir,
   ]);
-  for (const name of names) {
+  for (const { directory: name } of packages) {
     const file = join(dir, "traceora-" + name + "-" + version + ".tgz");
     const manifest = JSON.parse(
       execFileSync("tar", ["-xOf", file, "package/package.json"], {
@@ -75,10 +56,29 @@ try {
       for (const path of Object.values(item))
         assert(files.has("package/" + path.slice(2)), path);
     }
-    if (name === "react")
-      assert([...files].some((path) => path.startsWith("package/dist/Panel-")));
+    for (const field of ["main", "module", "types"])
+      assert(
+        files.has("package/" + manifest[field].replace(/^\.\//, "")),
+        manifest[field],
+      );
+    // Dynamic imports are not exercised by SSR. Check both packed module graphs.
+    for (const path of files) {
+      if (!/\.[cm]?js$/.test(path)) continue;
+      const source = execFileSync("tar", ["-xOf", file, path], {
+        encoding: "utf8",
+      });
+      for (const { fileName } of ts.preProcessFile(source, true, true)
+        .importedFiles) {
+        if (!fileName.startsWith(".")) continue;
+        assert(
+          files.has(posix.join(posix.dirname(path), fileName)),
+          manifest.name + " missing " + fileName + " imported from " + path,
+        );
+      }
+    }
     console.log(manifest.name, version, files.size, "files");
   }
+  checkConsumer(dir, packages);
 } finally {
   rmSync(dir, { recursive: true, force: true });
 }

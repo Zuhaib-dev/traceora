@@ -1,0 +1,6 @@
+{
+  "request": { "x-traceora-traceid": "trace_012345abcdef" },
+  "response": {
+    "x-traceora-events": "[{\"id\":\"evt_3\",\"type\":\"DATABASE_QUERY\",\"timestamp\":1700000000029,\"source\":\"Prisma: Order.create\",\"duration\":15,\"traceId\":\"trace_012345abcdef\",\"metadata\":{\"operation\":\"create\"}}]"
+  }
+}

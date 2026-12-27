@@ -78,7 +78,7 @@ traceora/
 | `pnpm --filter @traceora/web dev`   | Start the website locally.                                              |
 | `pnpm --filter @traceora/web build` | Type-check and build the static guides.                                 |
 | `pnpm test:web`                     | Test the production website with Chromium.                              |
-| `pnpm check:packages`               | Validate the local npm archives.                                        |
+| `pnpm check:packages`               | Check archives and [v0.5.2 contracts](./compatibility/README.md).       |
 | `pnpm test:e2e`                     | Test DevTools after building the React example and installing Chromium. |
 | `pnpm test:watch`                   | Run tests in watch mode.                                                |
 | `pnpm lint`                         | Lint all `.ts` / `.tsx` files with ESLint.                              |

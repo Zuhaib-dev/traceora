@@ -3,7 +3,7 @@ name: CI
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [main, next]
   workflow_dispatch:
 
 permissions:
@@ -39,8 +39,11 @@ jobs:
       - name: Build packages
         run: pnpm build
 
-      - name: Validate npm archives
+      - name: Validate public archives and v0.5.2 consumers
         run: pnpm check:packages
+
+      - name: Record core benchmark (informational)
+        run: pnpm bench:core
 
       - name: Test
         run: pnpm test

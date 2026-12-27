@@ -1,14 +1,7 @@
-import { readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { writeFileSync } from "node:fs";
+import { releasePackages } from "./release-packages.mjs";
 
-const read = (path) => JSON.parse(readFileSync(path, "utf8"));
-const { version } = read("package.json");
-const packages = readdirSync("packages", { withFileTypes: true })
-  .filter((entry) => entry.isDirectory())
-  .map((entry) => read("packages/" + entry.name + "/package.json"))
-  .filter((pkg) => !pkg.private);
-
-if (!packages.length || packages.some((pkg) => pkg.version !== version))
-  throw new Error("Check the workspace and package versions before syncing.");
+const { version, packages } = releasePackages();
 
 const results = await Promise.all(
   packages.map(async ({ name }) => {

@@ -24,7 +24,8 @@
     "clean": "pnpm --filter \"./packages/**\" run clean",
     "prepare": "husky",
     "sync:release": "node scripts/sync-release.mjs",
-    "check:packages": "node scripts/check-packages.mjs",
+    "check:packages": "node --test compatibility/*.test.mjs && node scripts/check-packages.mjs",
+    "bench:core": "node compatibility/benchmark.mjs",
     "test:web": "tsc -p web-tests && playwright test --config playwright.web.config.ts",
     "test:e2e": "tsc -p e2e && playwright test"
   },

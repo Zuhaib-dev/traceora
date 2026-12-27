@@ -174,6 +174,28 @@ test("production bundle mounts with one React and no diagnostics", async ({
   expect(await page.evaluate(() => !!window.__traceora_emitter)).toBe(false);
   expect(errors).toEqual([]);
 });
+test("v0.5.2 checkout reports open offline without live actions", async ({
+  page,
+}) => {
+  await open(page);
+  await page
+    .locator("input[type=file]")
+    .setInputFiles("compatibility/0.5.2/checkout.json");
+  await expect(page.getByText("Report", { exact: true })).toBeVisible();
+  await expect(page.locator(".row")).toHaveCount(1);
+  await expect(page.locator(".row")).toContainText("HTTP 400");
+  await expect(page.locator(".waterfall button")).toHaveCount(5);
+  await page.locator(".waterfall button").filter({ hasText: "POST" }).click();
+  await expect(page.locator(".inspector pre")).toContainText(
+    "src/Checkout.tsx",
+  );
+  for (const name of ["Mock", "Replay", "Open in editor"])
+    await expect(page.getByRole("button", { name, exact: true })).toHaveCount(
+      0,
+    );
+  await page.getByText("Go live").click();
+  await expect(page.getByText("Live", { exact: true })).toBeVisible();
+});
 test("panel fits mobile and desktop", async ({ page }, testInfo) => {
   await open(page);
   await page.getByText("Load users", { exact: true }).first().click();
@@ -247,13 +269,20 @@ test("unavailable session storage leaves the live panel functional", async ({
 test("production does not load the panel or propagate a trace ID", async ({
   page,
 }) => {
-  const chunks: string[] = [];
-  page.on("request", (request) => chunks.push(request.url()));
+  const scripts: Promise<string>[] = [];
+  page.on("response", (response) => {
+    if (response.request().resourceType() === "script")
+      scripts.push(response.text());
+  });
   await page.goto("http://127.0.0.1:4198/");
   const request = page.waitForRequest("**/api/users");
   await page.getByText("Load users").click();
   expect((await request).headers()["x-traceora-traceid"]).toBeUndefined();
-  expect(chunks.some((url) => url.includes("/Panel-"))).toBe(false);
+  await expect(page.getByTitle("Open Traceora DevTools")).toHaveCount(0);
+  // Detect even an inlined panel, independent of the bundler's chunk filenames.
+  const loaded = await Promise.all(scripts);
+  expect(loaded.length).toBeGreaterThan(0);
+  expect(loaded.join("")).not.toContain("Open Traceora DevTools");
 });
 test("legacy panel registration survives route unmounts and renders only once", async ({
   page,

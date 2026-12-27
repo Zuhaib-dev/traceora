@@ -1,0 +1,67 @@
+{
+  "@traceora/core": {
+    "EventEmitter": "function",
+    "EventStore": "function",
+    "MAX_REPORT_BYTES": "number",
+    "PerformanceMonitor": "function",
+    "analyzeTracePerformance": "function",
+    "attachOpenTelemetryExporter": "function",
+    "createDiagnosticReport": "function",
+    "createOpenTelemetryExporter": "function",
+    "fromOpenTelemetrySpans": "function",
+    "instrumentStore": "function",
+    "isTraceEvent": "function",
+    "parseDiagnosticReport": "function",
+    "parseErrorFrames": "function",
+    "requestMocks": "function",
+    "sanitizeTraceData": "function",
+    "setupConsoleInstrumentation": "function",
+    "setupErrorInstrumentation": "function",
+    "setupNetworkInstrumentation": "function",
+    "setupRouterInstrumentation": "function",
+    "setupWebVitals": "function",
+    "toOpenTelemetrySpans": "function",
+    "traceoraRedux": "function",
+    "traceoraZustand": "function"
+  },
+  "@traceora/express": {
+    "emitTraceEvent": "function",
+    "getTraceoraContext": "function",
+    "traceora": "function",
+    "traceoraMongoosePlugin": "function",
+    "traceoraPrismaExtension": "function"
+  },
+  "@traceora/next": {
+    "emitTraceEvent": "function",
+    "traceAction": "function",
+    "traceoraMongoosePlugin": "function",
+    "traceoraPrismaExtension": "function",
+    "withTraceora": "function"
+  },
+  "@traceora/next/client": {
+    "TraceoraNextProvider": "function"
+  },
+  "@traceora/node": {
+    "asyncLocalStorage": "object",
+    "emitTraceEvent": "function",
+    "getTraceoraContext": "function",
+    "serializeTraceEvents": "function",
+    "serverTraceId": "function",
+    "traceoraMongoosePlugin": "function",
+    "traceoraPrismaExtension": "function"
+  },
+  "@traceora/playwright": {
+    "attachTraceoraReport": "function"
+  },
+  "@traceora/react": {
+    "TraceoraDevtools": "function",
+    "TraceoraErrorBoundary": "function",
+    "TraceoraProvider": "function",
+    "useComponentTrace": "function",
+    "useTrace": "function",
+    "useTraceora": "function"
+  },
+  "@traceora/vite-plugin": {
+    "traceoraPlugin": "function"
+  }
+}
