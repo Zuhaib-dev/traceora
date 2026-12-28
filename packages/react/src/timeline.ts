@@ -28,6 +28,10 @@ export function label(e: TraceEvent) {
     return (
       String(m.method ?? "GET") + " " + m.url.replace(/^https?:\/\/[^/]+/, "")
     );
+  if (e.type === "STATE_CHANGE" && m.adapter)
+    return [m.cacheKind ?? e.source ?? m.adapter, m.cacheId, m.stage]
+      .filter(Boolean)
+      .join(" · ");
   if (e.type === "ROUTE_CHANGE")
     return String(m.to ?? m.navigationType ?? "Navigation");
   if (e.type === "WEB_VITALS") return String(m.name) + " " + String(m.value);
@@ -87,6 +91,7 @@ export function timeline(
     const status = Number(matchingResponse?.metadata?.status) || undefined;
     const categories = new Set(items.map(category));
     if (request) categories.add("Network");
+    if (items.some((e) => e.type === "STATE_CHANGE")) categories.add("State");
     if (items.some((e) => evidence.has(e.id))) categories.add("Perf");
     const search = items
       .map((e) =>
@@ -100,6 +105,10 @@ export function timeline(
           e.metadata?.url,
           e.metadata?.method,
           e.metadata?.operation,
+          e.metadata?.adapter,
+          e.metadata?.cacheKind,
+          e.metadata?.stage,
+          e.metadata?.cacheId,
         ].join(" "),
       )
       .join(" ")
@@ -218,4 +227,12 @@ export function markdownReport(events: TraceEvent[]) {
     );
   }
   return lines.join("\n");
+}
+
+export function inView(e: TraceEvent, view: string) {
+  if (view === "cache")
+    return e.type === "STATE_CHANGE" && e.metadata?.adapter === "tanstack";
+  if (view === "stores")
+    return e.type === "STATE_CHANGE" && e.metadata?.adapter !== "tanstack";
+  return e.type.startsWith(view);
 }

@@ -86,6 +86,17 @@ export function Details({ event, group }: { event: TraceEvent; group: Group }) {
               "No shallow changes"
           : "Not observed",
       );
+  } else if (event.type === "STATE_CHANGE") {
+    add("Adapter", m.adapter ?? event.source);
+    add("Entry", m.cacheKind);
+    add("Cache ID", m.cacheId);
+    add("Change", m.stage ?? m.action);
+    add("Status", m.status);
+    add("Fetch", m.fetchStatus);
+    add("Attempt", m.attempt);
+    if (typeof m.invalidated === "boolean")
+      add("Invalidated", m.invalidated ? "Yes" : "No");
+    add("Parent", event.parentId);
   } else if (event.type === "DATABASE_QUERY") {
     add("Database", event.source);
     add("Model", m.model);

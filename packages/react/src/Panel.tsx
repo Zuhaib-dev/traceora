@@ -44,6 +44,7 @@ import {
 import { Session, readSession, writeSession } from "./session";
 import {
   markdownReport,
+  inView,
   type Group,
   Filter,
   filters,
@@ -251,14 +252,14 @@ function Panel({ session, insights = session.insights }: PanelProps) {
   const matches = groups.filter(
     (g) =>
       (filter === "All" || g.categories.has(filter)) &&
-      (!view || g.items.some((e) => e.type.startsWith(view))) &&
+      (!view || g.items.some((e) => inView(e, view))) &&
       (match(g) || g.items.some((e) => visibleIds.has(e.id))),
   );
   const current =
     matches.find((g) => g.items.some((e) => e.id === selection)) ?? matches[0];
   const focusEvent =
     current?.items.find((e) => e.id === selection) ??
-    (view ? current?.items.find((e) => e.type.startsWith(view)) : undefined) ??
+    (view ? current?.items.find((e) => inView(e, view)) : undefined) ??
     current?.main;
   const big = open && expanded;
   const floating = layout.dock === "float";
@@ -660,6 +661,8 @@ function Panel({ session, insights = session.insights }: PanelProps) {
               }}
             >
               <option value="">All types</option>
+              <option value="cache">Query cache</option>
+              <option value="stores">Store changes</option>
               <option value="DATABASE_QUERY">Database</option>
               <option value="CONSOLE_">Console</option>
               <option value="WEB_VITALS">Web vitals</option>
@@ -780,7 +783,7 @@ function Panel({ session, insights = session.insights }: PanelProps) {
                       onClick={() =>
                         go(
                           (view
-                            ? g.items.find((e) => e.type.startsWith(view))
+                            ? g.items.find((e) => inView(e, view))
                             : undefined
                           )?.id ?? g.main.id,
                         )

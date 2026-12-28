@@ -19,7 +19,7 @@ export const traceoraZustand =
       activeEmitter?.emit({
         type: "STATE_CHANGE",
         source: storeName,
-        metadata: { action: "setState" },
+        metadata: { action: "setState", adapter: "zustand", stage: "write" },
       });
     };
     return config(patchedSet, get, api);
@@ -38,6 +38,8 @@ export const traceoraRedux =
       type: "STATE_CHANGE",
       source: "Redux",
       metadata: {
+        adapter: "redux",
+        stage: "write",
         action: action?.type || "UNKNOWN_ACTION",
       },
     });
@@ -77,6 +79,10 @@ function redactPaths(
   return result;
 }
 
+export function projectStore(value: unknown, paths: string[]) {
+  return redactPaths(sanitizeTraceData(value), paths);
+}
+
 /** Subscribe to a Redux/Zustand-like store and emit bounded, sanitized before/after snapshots. */
 export function instrumentStore<State>(
   store: ObservableStore<State>,
@@ -88,9 +94,7 @@ export function instrumentStore<State>(
     options.select ??
     (options.redactPaths?.length ? (state: State) => state : undefined);
   const project = (state: State) =>
-    select
-      ? redactPaths(sanitizeTraceData(select(state)), options.redactPaths ?? [])
-      : undefined;
+    select ? projectStore(select(state), options.redactPaths ?? []) : undefined;
   let previous = project(store.getState());
   let stopped = false;
   const unsubscribe = store.subscribe(() => {

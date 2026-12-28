@@ -13,6 +13,29 @@ const methods = new Set([
   "OPTIONS",
 ]);
 const statuses = new Set(["error", "success", "cancelled"]);
+const adapterFields: Record<string, string[]> = {
+  adapter: ["tanstack", "zustand", "redux"],
+  cacheKind: ["query", "mutation"],
+  stage: [
+    "added",
+    "removed",
+    "fetch",
+    "pending",
+    "retry",
+    "invalidate",
+    "error",
+    "success",
+    "pause",
+    "continue",
+    "setState",
+    "write",
+    "optimistic",
+    "rollback",
+    "commit",
+  ],
+  fetchStatus: ["idle", "paused", "fetching"],
+  status: ["pending", "idle", "error", "success"],
+};
 const numeric = new Set([
   "durationMs",
   "sizeBytes",
@@ -87,6 +110,32 @@ export function projectTraceEvent(
     if (destination === "live") {
       metadata[k] = v;
       continue;
+    }
+    if (
+      type === "STATE_CHANGE" &&
+      typeof event.metadata.adapter === "string" &&
+      adapterFields.adapter.includes(event.metadata.adapter)
+    ) {
+      if (
+        typeof v === "string" &&
+        Object.hasOwn(adapterFields, k) &&
+        adapterFields[k].includes(v)
+      )
+        metadata[k] = v;
+      if (
+        k === "cacheId" &&
+        typeof v === "string" &&
+        /^cache-[0-9]{1,12}$/.test(v)
+      )
+        metadata[k] = v;
+      if (k === "invalidated" && typeof v === "boolean") metadata[k] = v;
+      if (
+        k === "attempt" &&
+        typeof v === "number" &&
+        Number.isSafeInteger(v) &&
+        v > 0
+      )
+        metadata[k] = v;
     }
     if (
       (k !== "value" || type === "WEB_VITALS") &&

@@ -1,3 +1,4 @@
+import { adapterLink } from "@traceora/core";
 import { useEffect, useLayoutEffect, useRef } from "react";
 import { useOptionalEmitter, useTraceora } from "./TraceoraProvider";
 
@@ -5,7 +6,11 @@ let nextInstance = 0;
 /**
  * Automatically tracks the lifecycle (Mount, Render, Unmount) and render duration of a React component.
  */
-export function useComponentTrace(componentName: string, props?: object) {
+export function useComponentTrace(
+  componentName: string,
+  props?: object,
+  trace?: { traceId: string },
+) {
   const emitter = useOptionalEmitter();
   const previous = useRef<object>();
   const renderCount = useRef(0);
@@ -45,6 +50,7 @@ export function useComponentTrace(componentName: string, props?: object) {
       isFirstRender.current = false;
       emitter.emit({
         type: "COMPONENT_MOUNT",
+        ...adapterLink(emitter, trace?.traceId),
         source: componentName,
         metadata: {
           durationMs,
@@ -56,6 +62,7 @@ export function useComponentTrace(componentName: string, props?: object) {
       renderCount.current += 1;
       emitter.emit({
         type: "COMPONENT_RENDER",
+        ...adapterLink(emitter, trace?.traceId),
         source: componentName,
         metadata: {
           ...(changedProps ? { changedProps } : {}),
