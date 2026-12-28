@@ -18,6 +18,9 @@ createRoot(document.getElementById("root")!).render(
         captureRequestBodies: true,
         propagateRequestId: true,
         autoTrace: !legacy,
+        connectedMode:
+          import.meta.env.DEV &&
+          import.meta.env.VITE_TRACEORA_CONNECTED === "1",
       }}
     >
       <TraceoraErrorBoundary>

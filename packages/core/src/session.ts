@@ -1,3 +1,4 @@
+import { browserConnection } from "./browserConnection";
 import { projectTraceEvent } from "./privacy";
 import { parseDiagnosticReport } from "./diagnostics";
 import { EventEmitter } from "./EventEmitter";
@@ -6,6 +7,7 @@ import type { TraceEvent } from "./types";
 export interface SessionOptions {
   storageKey?: string;
   persistHistory?: boolean;
+  connectedMode?: boolean;
 }
 
 export function readSession(key: string) {
@@ -76,6 +78,8 @@ export function createSession(
   };
   return {
     emitter,
+    connection:
+      enabled && options.connectedMode ? browserConnection(emitter) : undefined,
     key,
     permitted,
     get remember() {

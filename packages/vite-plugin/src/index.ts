@@ -1,3 +1,4 @@
+import type { IncomingMessage, ServerResponse } from "node:http";
 import type { Plugin } from "vite";
 import { editorCommands, isEditor, EditorName } from "./editor";
 import { spawn } from "node:child_process";
@@ -7,13 +8,23 @@ import * as babel from "@babel/core";
 import { TraceMap, originalPositionFor } from "@jridgewell/trace-mapping";
 import MagicString from "magic-string";
 
-export function traceoraPlugin(options: { editor?: EditorName } = {}): Plugin {
+export function traceoraPlugin(
+  options: {
+    editor?: EditorName;
+    collector?: (
+      req: IncomingMessage,
+      res: ServerResponse,
+      next: () => void,
+    ) => void;
+  } = {},
+): Plugin {
   return {
     name: "vite-plugin-traceora",
     apply: "serve",
     enforce: "pre", // Run before the standard react plugin
 
     configureServer(server) {
+      if (options.collector) server.middlewares.use(options.collector);
       server.middlewares.use((request, response, next) => {
         const requestUrl = new URL(request.url ?? "/", "http://localhost");
         if (requestUrl.pathname !== "/__open-in-editor") return next();

@@ -24,6 +24,11 @@ button:disabled{opacity:.45;cursor:default}
 svg{width:16px;height:16px;flex:none;stroke-width:1.8}
 .launcher{width:100%;height:100%;border-radius:50%;background:var(--bg);color:var(--accent);box-shadow:var(--shadow);touch-action:none;border:1px solid var(--line)}
 .launcher svg{width:25px;height:25px}
+.connection,.connection form{display:flex;align-items:center;flex-wrap:wrap;gap:5px}
+.connection{padding:3px 10px;border-bottom:1px solid var(--line);font-size:12px;justify-content:flex-end}
+.connection span{margin-right:auto;color:var(--muted)}
+.connection [data-paired=true]{color:var(--accent)}
+.connection input{width:140px;border:1px solid var(--line);background:var(--layer);padding:5px;border-radius:4px}
 .panel{display:flex;flex-direction:column;height:100%;border:1px solid var(--line);background:var(--bg);border-radius:8px;box-shadow:var(--shadow);overflow:hidden}
 .line,.brand,.tools,.filters,nav,.search,.status,footer label,.caption{display:flex;align-items:center}
 .line{gap:3px;padding:7px 10px;border-bottom:1px solid var(--line)}

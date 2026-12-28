@@ -4,6 +4,19 @@ import { TraceEvent, projectTraceEvent } from "@traceora/core";
 export interface TraceoraServerOptions {
   enabled?: boolean;
   allowedOrigins?: string[];
+  producer?: () => (event: TraceEvent) => void;
+}
+
+export function requestPublisher(
+  options: TraceoraServerOptions,
+  requestId?: string,
+) {
+  if (!requestId) return;
+  try {
+    return options.producer?.();
+  } catch {
+    return;
+  }
 }
 
 export function serverTraceId(
@@ -29,6 +42,7 @@ export interface TraceoraContext {
   traceId: string;
   requestId?: string;
   events: TraceEvent[];
+  publish?: (event: TraceEvent) => void;
 }
 
 export const asyncLocalStorage = new AsyncLocalStorage<TraceoraContext>();
@@ -62,6 +76,11 @@ export function emitTraceEvent(
       "live",
     ),
   );
+  try {
+    context.publish?.(context.events[context.events.length - 1]);
+  } catch {
+    /* Optional telemetry must never break the application. */
+  }
   if (context.events.length > 100) context.events.shift();
 }
 

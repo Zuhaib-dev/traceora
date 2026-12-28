@@ -89,6 +89,7 @@ export function createTraceRuntime(options: TraceRuntimeOptions = {}) {
         host.__traceora_emitter = emitter;
         host.__TRACEORA_MOCKS__ = mocks;
         cleanup.push(session.connect());
+        if (session.connection) cleanup.push(session.connection.mount());
         if (options.autoTrace) cleanup.push(observeActions(emitter));
         for (const setup of [
           setupNetworkInstrumentation,

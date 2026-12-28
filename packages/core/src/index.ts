@@ -24,3 +24,4 @@ export { readLegacyTraces } from "./tracing/legacy";
 export * from "./privacy";
 export * from "./runtime";
 export * from "./session";
+export * from "./connection";

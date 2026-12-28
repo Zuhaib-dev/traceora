@@ -3,6 +3,7 @@ import {
   asyncLocalStorage,
   serverTraceId,
   serverRequestId,
+  requestPublisher,
   serializeTraceEvents,
   TraceoraContext,
   TraceoraServerOptions,
@@ -16,10 +17,12 @@ export function traceora(options: TraceoraServerOptions = {}): RequestHandler {
       options,
     );
     if (!traceId) return next();
+    const requestId = serverRequestId(req.headers["x-traceora-requestid"]);
     const context: TraceoraContext = {
       traceId,
-      requestId: serverRequestId(req.headers["x-traceora-requestid"]),
+      requestId,
       events: [],
+      publish: requestPublisher(options, requestId),
     };
     // Node's first header commit covers json, end, explicit writeHead and streams.
     const writeHead = res.writeHead;

@@ -1,6 +1,11 @@
+import { resolve } from "node:path";
 import express from "express";
 import cors from "cors";
-import { traceora, emitTraceEvent } from "@traceora/express";
+import {
+  traceora,
+  emitTraceEvent,
+  createNodeProducer,
+} from "@traceora/express";
 
 const app = express();
 
@@ -14,7 +19,19 @@ app.use(
 app.use(express.json());
 
 // 2. Add the Traceora middleware to intercept incoming requests
-app.use(traceora({ enabled: process.env.NODE_ENV !== "production" }));
+const connected =
+  process.env.TRACEORA_CONNECTED === "1" &&
+  process.env.NODE_ENV !== "production";
+app.use(
+  traceora({
+    enabled: process.env.NODE_ENV !== "production",
+    producer: connected
+      ? createNodeProducer(
+          process.env.TRACEORA_PROJECT ?? resolve(process.cwd(), "../.."),
+        )
+      : undefined,
+  }),
+);
 
 app.get("/api/users", async (req, res) => {
   // Simulate a database query delay
@@ -61,6 +78,23 @@ app.post("/api/checkout", async (req, res) => {
   });
 
   res.status(400).json({ error: "Payment failed" });
+  if (connected) {
+    // Local fixture. Record a real query after headers have already left.
+    const sqlite = "node:sqlite";
+    const { DatabaseSync } = await import(sqlite);
+    const db = new DatabaseSync(":memory:");
+    try {
+      const start = performance.now();
+      db.prepare("SELECT 1 AS failed_checkout").get();
+      emitTraceEvent({
+        type: "DATABASE_QUERY",
+        source: "SQLite",
+        duration: performance.now() - start,
+      });
+    } finally {
+      db.close();
+    }
+  }
 });
 
 app.post("/graphql", (_req, res) => {

@@ -1,3 +1,5 @@
+import { resolve } from "node:path";
+const project = resolve("e2e");
 import { defineConfig } from "@playwright/test";
 export default defineConfig({
   testDir: "./e2e",
@@ -12,6 +14,7 @@ export default defineConfig({
   webServer: [
     {
       command: "node --import tsx src/index.ts",
+      env: { TRACEORA_CONNECTED: "1", TRACEORA_PROJECT: project },
       cwd: "examples/express-server",
       port: 4000,
     },
@@ -19,6 +22,11 @@ export default defineConfig({
       command:
         "node node_modules/vite/bin/vite.js --host 127.0.0.1 --port 5198 --strictPort",
       cwd: "examples/react-vite",
+      env: {
+        TRACEORA_PROJECT: project,
+        TRACEORA_ORIGIN: "http://127.0.0.1:5198",
+        VITE_TRACEORA_CONNECTED: "1",
+      },
       port: 5198,
     },
     {

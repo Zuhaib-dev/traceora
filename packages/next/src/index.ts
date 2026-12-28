@@ -1,6 +1,7 @@
 import {
   serverTraceId,
   serverRequestId,
+  requestPublisher,
   TraceoraServerOptions,
   asyncLocalStorage,
   TraceoraContext,
@@ -30,10 +31,12 @@ export function withTraceora<Req extends Request, Args extends unknown[]>(
       return await handler(req, ...args);
     }
 
+    const requestId = serverRequestId(req.headers.get("x-traceora-requestid"));
     const context: TraceoraContext = {
       traceId,
-      requestId: serverRequestId(req.headers.get("x-traceora-requestid")),
+      requestId,
       events: [],
+      publish: requestPublisher(options, requestId),
     };
 
     return asyncLocalStorage.run(context, async () => {

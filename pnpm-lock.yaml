@@ -313,6 +313,9 @@ importers:
         specifier: ^5.0.15
         version: 5.0.15(@types/react@19.3.0)(react@19.3.0)(use-sync-external-store@1.7.0(react@19.3.0))
     devDependencies:
+      '@traceora/node':
+        specifier: workspace:*
+        version: link:../../packages/node
       '@types/node':
         specifier: ^24.13.3
         version: 24.13.6

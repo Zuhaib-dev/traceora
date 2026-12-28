@@ -1,3 +1,4 @@
+import { ConnectionBar } from "./ConnectionBar";
 import React, { useState, useEffect, useMemo, useRef } from "react";
 import { createPortal } from "react-dom";
 import {
@@ -359,6 +360,9 @@ function Panel({ session }: { session: Session }) {
               <X />
             </button>
           </header>
+          {!report && session.connection && (
+            <ConnectionBar connection={session.connection} />
+          )}
           <div className="filters">
             <nav>
               {filters.map((f) => (

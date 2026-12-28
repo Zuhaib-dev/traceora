@@ -101,3 +101,31 @@ it("isolates siblings sharing one trace and preserves explicit child parents", a
   resume();
   await first;
 });
+it("keeps header fallback when the optional producer fails and forwards request-scoped events", async () => {
+  const send = vi.fn();
+  const req = request("trace");
+  req.headers.set("x-traceora-requestid", "request");
+  for (const producer of [
+    () => send,
+    () => {
+      throw Error("offline");
+    },
+  ]) {
+    const response = await withTraceora(
+      () => {
+        emitTraceEvent({ type: "DATABASE_QUERY" });
+        return new Response("ok");
+      },
+      { enabled: true, producer },
+    )(req);
+    expect(await response.text()).toBe("ok");
+    expect(
+      JSON.parse(response.headers.get("x-traceora-events")!),
+    ).toMatchObject([{ parentId: "request" }]);
+  }
+  expect(send).toHaveBeenCalledTimes(1);
+  expect(send.mock.calls[0][0]).toMatchObject({
+    parentId: "request",
+    traceId: "trace",
+  });
+});
