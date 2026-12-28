@@ -5,18 +5,14 @@ import React, {
   useEffect,
   useMemo,
   useState,
+  useSyncExternalStore,
 } from "react";
 import {
-  EventEmitter,
-  NetworkInstrumentationConfig,
-  setupNetworkInstrumentation,
-  PerformanceMonitor,
-  setupErrorInstrumentation,
-  setupConsoleInstrumentation,
-  setupRouterInstrumentation,
-  setupWebVitals,
+  createTraceRuntime,
+  type EventEmitter,
+  type TraceRuntimeOptions,
+  type Session,
 } from "@traceora/core";
-import { createSession, SessionOptions } from "./session";
 const DevtoolsHost = React.lazy(() =>
   import("./Panel").then((m) => ({ default: m.DevtoolsHost })),
 );
@@ -31,11 +27,7 @@ class PanelBoundary extends React.Component<{ children: React.ReactNode }> {
     return this.state.failed ? null : this.props.children;
   }
 }
-function ClientPanel({
-  session,
-}: {
-  session: ReturnType<typeof createSession>;
-}) {
+function ClientPanel({ session }: { session: Session }) {
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
   return mounted ? (
@@ -50,17 +42,21 @@ function ClientPanel({
 const TraceoraContext = createContext<EventEmitter | null>(null);
 export const RegisterPanel = createContext<(() => void) | null>(null);
 
-export interface TraceoraProviderConfig
-  extends NetworkInstrumentationConfig, SessionOptions {
-  enabled?: boolean;
-  maxEvents?: number;
+export interface TraceoraProviderConfig extends TraceRuntimeOptions {
   devtools?: boolean;
 }
 
-export const TraceoraProvider: React.FC<{
+type ProviderProps = {
   children: React.ReactNode;
   config?: TraceoraProviderConfig;
-}> = ({ children, config }) => {
+};
+export const TraceoraProvider: React.FC<ProviderProps> = (props) => {
+  const parent = useContext(TraceoraContext);
+  // Nested providers share the owning provider, including its privacy settings.
+  return parent ? <>{props.children}</> : <RuntimeProvider {...props} />;
+};
+
+const RuntimeProvider: React.FC<ProviderProps> = ({ children, config }) => {
   const {
     enabled = process.env.NODE_ENV === "development",
     maxEvents,
@@ -71,11 +67,41 @@ export const TraceoraProvider: React.FC<{
     captureRequestBodies,
     captureRequestHeaders,
   } = config ?? {};
-  const session = useMemo(
-    () => createSession(enabled, maxEvents, { storageKey, persistHistory }),
-    [enabled, maxEvents, storageKey, persistHistory],
+  // Only reconnect when an actual rule changes, even with inline provider config.
+  const origins = JSON.stringify(
+    allowedTracingOrigins?.map((rule) =>
+      typeof rule === "string" ? rule : [rule.source, rule.flags],
+    ),
   );
-  const emitter = session.emitter;
+  const runtime = useMemo(() => {
+    const rules: (string | [string, string])[] = JSON.parse(origins ?? "[]");
+    return createTraceRuntime({
+      enabled,
+      maxEvents,
+      storageKey,
+      persistHistory,
+      captureRequestBodies,
+      captureRequestHeaders,
+      allowedTracingOrigins: rules.map((rule) =>
+        typeof rule === "string" ? rule : new RegExp(...rule),
+      ),
+    });
+  }, [
+    enabled,
+    maxEvents,
+    storageKey,
+    persistHistory,
+    origins,
+    captureRequestBodies,
+    captureRequestHeaders,
+  ]);
+  const { session, emitter } = runtime;
+  const active = useSyncExternalStore(
+    runtime.subscribe,
+    runtime.isActive,
+    () => false,
+  );
+  useEffect(() => runtime.connect(), [runtime]);
   const [registered, setRegistered] = useState(false);
   const register = useMemo(
     () => () => {
@@ -83,46 +109,6 @@ export const TraceoraProvider: React.FC<{
     },
     [enabled, devtools],
   );
-  // Only reconnect when an actual rule changes, even with inline provider config.
-  const origins = JSON.stringify(
-    allowedTracingOrigins?.map((rule) =>
-      typeof rule === "string" ? rule : [rule.source, rule.flags],
-    ),
-  );
-  useEffect(() => {
-    if (!enabled) return;
-    const rules: (string | [string, string])[] = JSON.parse(origins ?? "[]");
-    return setupNetworkInstrumentation(emitter, {
-      allowedTracingOrigins: rules.map((rule) =>
-        typeof rule === "string" ? rule : new RegExp(...rule),
-      ),
-      captureRequestBodies,
-      captureRequestHeaders,
-    });
-  }, [emitter, enabled, origins, captureRequestBodies, captureRequestHeaders]);
-  useEffect(() => {
-    if (!enabled) return;
-    const cleanup = [
-      session.connect(),
-      setupErrorInstrumentation(emitter),
-      setupConsoleInstrumentation(emitter),
-      setupRouterInstrumentation(emitter),
-      setupWebVitals(emitter),
-    ];
-    const monitor = new PerformanceMonitor(emitter);
-    const host = window as Window & { __traceora_emitter?: EventEmitter };
-    const previous = host.__traceora_emitter;
-    host.__traceora_emitter = emitter;
-    emitter.emit({ type: "APP_START", source: "Application started" });
-    return () => {
-      monitor.dispose();
-      for (const stop of cleanup.reverse()) stop?.();
-      if (host.__traceora_emitter === emitter) {
-        if (previous) host.__traceora_emitter = previous;
-        else delete host.__traceora_emitter;
-      }
-    };
-  }, [session, enabled, emitter]);
   return (
     <TraceoraContext.Provider value={emitter}>
       <RegisterPanel.Provider value={register}>
@@ -144,7 +130,7 @@ export const TraceoraProvider: React.FC<{
           {children}
         </Profiler>
       </RegisterPanel.Provider>
-      {enabled && (devtools ?? registered) && (
+      {active && (devtools ?? registered) && (
         <ClientPanel key={session.key} session={session} />
       )}
     </TraceoraContext.Provider>

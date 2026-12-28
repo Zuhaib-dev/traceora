@@ -6,10 +6,11 @@ export function setupRouterInstrumentation(emitter: EventEmitter) {
   const originalPushState = history.pushState;
   const originalReplaceState = history.replaceState;
 
+  let active = true;
   let currentPath = window.location.pathname;
 
   const emitRouteChange = (newPath: string, type: string) => {
-    if (currentPath !== newPath) {
+    if (active && currentPath !== newPath) {
       emitter.emit({
         type: "ROUTE_CHANGE",
         source: "HistoryAPI",
@@ -52,6 +53,7 @@ export function setupRouterInstrumentation(emitter: EventEmitter) {
   window.addEventListener("popstate", onPopState);
 
   return () => {
+    active = false;
     if (history.pushState === wrappedPushState)
       history.pushState = originalPushState;
     if (history.replaceState === wrappedReplaceState)

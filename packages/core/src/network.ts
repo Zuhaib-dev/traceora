@@ -26,6 +26,7 @@ export function setupNetworkInstrumentation(
     return;
   }
 
+  let active = true;
   const originalFetch = window.fetch;
   let originalXhrOpen: typeof XMLHttpRequest.prototype.open | undefined;
   let originalXhrSend: typeof XMLHttpRequest.prototype.send | undefined;
@@ -111,6 +112,7 @@ export function setupNetworkInstrumentation(
   const previousPolicy = emitter.canPropagate;
   emitter.canPropagate = allowed;
   window.fetch = async function (...args) {
+    if (!active) return originalFetch.apply(this, args);
     const [resource, config] = args;
 
     let url = "";
@@ -223,6 +225,7 @@ export function setupNetworkInstrumentation(
           )
         : await originalFetch.apply(this, newArgs);
       const duration = performance.now() - startTime;
+      if (!active) return response;
       if (shouldInject)
         receive(
           response.headers.get("x-traceora-events"),
@@ -250,6 +253,7 @@ export function setupNetworkInstrumentation(
 
       return response;
     } catch (error) {
+      if (!active) throw error;
       const duration = performance.now() - startTime;
 
       trace.emit({
@@ -315,7 +319,7 @@ export function setupNetworkInstrumentation(
 
     XMLHttpRequest.prototype.send = function (...args: any[]) {
       const xhr = this as TraceoraXMLHttpRequest;
-      if (xhr._traceora_url) {
+      if (active && xhr._traceora_url) {
         const suppliedTraceId = xhr._traceora_headers?.["x-traceora-traceid"];
         const activeTrace = start(
           xhr._traceora_method || "GET",
@@ -416,6 +420,7 @@ export function setupNetworkInstrumentation(
           )
             return;
           detach();
+          if (!active) return;
           if (event.type === "load" || event.type === "readystatechange")
             handleLoad();
           else handleError();
@@ -444,6 +449,7 @@ export function setupNetworkInstrumentation(
       : undefined;
 
   return () => {
+    active = false;
     if (emitter.canPropagate === allowed) emitter.canPropagate = previousPolicy;
     if (window.fetch === wrappedFetch) {
       window.fetch = originalFetch;

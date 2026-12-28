@@ -17,3 +17,9 @@ Redux records the action type without its payload. Generic store subscriptions o
 EventStore keeps the most recent events in insertion order. Treat recorded events as immutable. getAll still returns a separate array. getById returns the latest retained match, getTrace returns retained rows in order, and getInteractionId returns the earliest retained interaction. Eviction removes stale indexes.
 
 Read incrementally with readPage and pass its next cursor back to the same store. missed counts overwritten rows since the cursor. reset indicates a clear, which invalidates older offsets and resets dropped. subscribeChanges receives add and clear notifications separately. Legacy emitter subscribers still receive the clear sentinel.
+
+## Browser runtime
+
+Use createTraceRuntime with enabled set to true, then call connect in the browser and retain its release function. Release each connection on unmount. The last release disposes instrumentation. A later connection can resume the same session. The standalone runtime defaults to disabled.
+
+React retains the development default. Nested providers inherit their outer provider's session and policy. Independent roots queue for ownership of document globals, so only one captures browser instrumentation at a time. Give separate projects distinct storageKey values. Changing capture rules recreates the runtime.
