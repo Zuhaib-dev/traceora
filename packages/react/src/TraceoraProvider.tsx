@@ -27,13 +27,19 @@ class PanelBoundary extends React.Component<{ children: React.ReactNode }> {
     return this.state.failed ? null : this.props.children;
   }
 }
-function ClientPanel({ session }: { session: Session }) {
+function ClientPanel({
+  session,
+  insights,
+}: {
+  session: Session;
+  insights?: Session["insights"];
+}) {
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
   return mounted ? (
     <PanelBoundary>
       <React.Suspense fallback={null}>
-        <DevtoolsHost session={session} />
+        <DevtoolsHost session={session} insights={insights} />
       </React.Suspense>
     </PanelBoundary>
   ) : null;
@@ -130,6 +136,8 @@ const RuntimeProvider: React.FC<ProviderProps> = ({ children, config }) => {
                 source: "React tree",
                 metadata: {
                   phase,
+                  instanceId: "tree",
+                  mount: phase === "mount",
                   durationMs: +actualDuration.toFixed(2),
                   baseDurationMs: +baseDuration.toFixed(2),
                 },
@@ -140,7 +148,11 @@ const RuntimeProvider: React.FC<ProviderProps> = ({ children, config }) => {
         </Profiler>
       </RegisterPanel.Provider>
       {active && (devtools ?? registered) && (
-        <ClientPanel key={session.key} session={session} />
+        <ClientPanel
+          key={session.key}
+          session={session}
+          insights={config?.insights}
+        />
       )}
     </TraceoraContext.Provider>
   );

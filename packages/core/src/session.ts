@@ -1,3 +1,4 @@
+import type { InsightOptions } from "./insights";
 import { browserConnection } from "./browserConnection";
 import { projectTraceEvent } from "./privacy";
 import { parseDiagnosticReport } from "./diagnostics";
@@ -8,6 +9,7 @@ export interface SessionOptions {
   storageKey?: string;
   persistHistory?: boolean;
   connectedMode?: boolean;
+  insights?: InsightOptions;
 }
 
 export function readSession(key: string) {
@@ -78,6 +80,7 @@ export function createSession(
   };
   return {
     emitter,
+    insights: options.insights,
     connection:
       enabled && options.connectedMode ? browserConnection(emitter) : undefined,
     key,

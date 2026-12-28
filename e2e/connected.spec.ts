@@ -44,7 +44,18 @@ test("pair, deduplicate headers, receive late SQLite, clear, disconnect and revo
           ).length,
       )
       .toBe(1);
+    await expect
+      .poll(async () => (await collector.insights()).map((f) => f.ruleId))
+      .toContain("failed-request");
     const data = await read();
+    const failed = (await collector.insights()).find(
+      (f) => f.ruleId === "failed-request",
+    )!;
+    expect(failed.evidenceIds).toEqual([
+      data.find(
+        (e) => e.type === "NETWORK_RESPONSE" && e.parentId === requestId,
+      )!.id,
+    ]);
     for (const event of header)
       expect(data.filter((e) => e.id === event.id)).toHaveLength(1);
     expect(
@@ -59,6 +70,7 @@ test("pair, deduplicate headers, receive late SQLite, clear, disconnect and revo
     ).not.toContain(code);
     await page.getByTitle("Clear history").click();
     await expect.poll(async () => (await read()).length).toBe(0);
+    expect(await collector.insights()).toEqual([]);
     await expect(
       page.getByText("Local · Connected", { exact: true }),
     ).toBeVisible();
@@ -112,7 +124,7 @@ test("restart mid-request requires fresh pairing and never restores queued data"
 test("bridge denies unexpected origins, reader and Node operations and incompatible protocol versions", async ({
   request,
 }) => {
-  const origin = "http://127.0.0.1:5198";
+  const origin = "http://127.0.0.1:15198";
   for (const [source, op, version] of [
     [origin + ".invalid", "pair", 1],
     [origin, "node", 1],

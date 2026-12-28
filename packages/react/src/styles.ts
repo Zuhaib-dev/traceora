@@ -87,6 +87,13 @@ textarea{width:100%;min-height:90px;resize:vertical;margin-top:8px;font-size:12p
 input[type=number]{width:80px}
 .finding{width:100%;align-items:start;font-size:12px;flex-direction:column;gap:3px;text-align:left;padding:10px 14px;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
 .finding b{color:var(--amber)}
+.finding[data-level=error] b{color:var(--rose)}
+.finding[data-level=info] b{color:var(--blue)}
+.finding small{color:var(--muted);text-transform:capitalize}
+.insight-count,.evidence{display:flex;align-items:center;justify-content:space-between;padding:6px 12px;gap:6px;font-size:12px;background:var(--layer);color:var(--muted)}
+.evidence select{color:var(--text);background:var(--raised);border:1px solid var(--line);padding:4px;border-radius:4px;max-width:65%}
+.evidence button{margin-left:auto}
+.insight{border-bottom:1px solid var(--line)}
 .empty{height:100%;display:flex;flex-direction:column;gap:9px;align-items:center;justify-content:center;color:var(--muted)}
 .empty svg{width:26px;height:26px}
 footer.line{font-size:11px;border-top:1px solid var(--line);border-bottom:none;color:var(--muted);min-height:33px;padding:2px 12px}

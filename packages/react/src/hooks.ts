@@ -1,19 +1,25 @@
 import { useEffect, useLayoutEffect, useRef } from "react";
 import { useOptionalEmitter, useTraceora } from "./TraceoraProvider";
 
+let nextInstance = 0;
 /**
  * Automatically tracks the lifecycle (Mount, Render, Unmount) and render duration of a React component.
  */
 export function useComponentTrace(componentName: string) {
   const emitter = useOptionalEmitter();
   const renderCount = useRef(0);
+  const instance = useRef<string>();
+  if (!instance.current) instance.current = "react-" + ++nextInstance;
+  const lastCommit = useRef<object>();
+  const commit = {};
   const isFirstRender = useRef(true);
 
   // Capture start time during the render phase
   const renderStartTime = performance.now();
 
   useLayoutEffect(() => {
-    if (!emitter?.enabled) return;
+    if (!emitter?.enabled || lastCommit.current === commit) return;
+    lastCommit.current = commit;
     // Capture end time right after React mutates the DOM
     const renderDuration = performance.now() - renderStartTime;
     const durationMs = Math.round(renderDuration * 100) / 100;
@@ -23,14 +29,23 @@ export function useComponentTrace(componentName: string) {
       emitter.emit({
         type: "COMPONENT_MOUNT",
         source: componentName,
-        metadata: { durationMs },
+        metadata: {
+          durationMs,
+          instanceId: instance.current,
+          elapsedUntilCommit: true,
+        },
       });
     } else {
       renderCount.current += 1;
       emitter.emit({
         type: "COMPONENT_RENDER",
         source: componentName,
-        metadata: { renderCount: renderCount.current, durationMs },
+        metadata: {
+          renderCount: renderCount.current,
+          durationMs,
+          instanceId: instance.current,
+          elapsedUntilCommit: true,
+        },
       });
     }
   }); // No dependencies = runs synchronously after every render

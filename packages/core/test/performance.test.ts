@@ -24,26 +24,45 @@ describe("PerformanceMonitor", () => {
     vi.restoreAllMocks();
   });
 
+  it("resets render history on clear and honors explicit suppression", () => {
+    const render = () =>
+      emitter.emit({ type: "COMPONENT_RENDER", source: "Item" });
+    for (let i = 0; i < 9; i++) render();
+    expect(emitter.getAll().some((e) => e.type === "PERFORMANCE_WARNING")).toBe(
+      false,
+    );
+    emitter.clear();
+    render();
+    expect(emitter.getAll()).toHaveLength(1);
+    monitor.dispose();
+    monitor = new PerformanceMonitor(emitter, {
+      disabled: ["frequent-render"],
+    });
+    for (let i = 0; i < 12; i++) render();
+    expect(emitter.getAll().some((e) => e.type === "PERFORMANCE_WARNING")).toBe(
+      false,
+    );
+  });
   it("should trigger warning for excessive renders", () => {
     const subscriber = vi.fn();
     emitter.subscribe(subscriber);
-    
+
     const component = "TestComponent";
 
-    // Trigger 6 renders in short succession
-    for (let i = 0; i < 6; i++) {
+    // Trigger 10 renders in short succession
+    for (let i = 0; i < 10; i++) {
       emitter.emit({
         type: "COMPONENT_RENDER",
         source: component,
-        metadata: { durationMs: 1 }
+        metadata: { durationMs: 1 },
       });
       now += 10;
       vi.advanceTimersByTime(10);
     }
 
-    const events = subscriber.mock.calls.map(call => call[0] as TraceEvent);
-    const warning = events.find(e => e.type === "PERFORMANCE_WARNING");
-    
+    const events = subscriber.mock.calls.map((call) => call[0] as TraceEvent);
+    const warning = events.find((e) => e.type === "PERFORMANCE_WARNING");
+
     expect(warning).toBeDefined();
     expect(warning?.metadata?.issue).toBe("Excessive Rendering");
     expect(warning?.metadata?.component).toBe(component);
@@ -57,7 +76,7 @@ describe("PerformanceMonitor", () => {
     emitter.emit({
       type: "NETWORK_REQUEST",
       source: "window.fetch",
-      metadata: { url: "/api/test", method: "GET" }
+      metadata: { url: "/api/test", method: "GET" },
     });
 
     now = 100;
@@ -67,11 +86,11 @@ describe("PerformanceMonitor", () => {
     emitter.emit({
       type: "NETWORK_REQUEST",
       source: "window.fetch",
-      metadata: { url: "/api/test", method: "GET" }
+      metadata: { url: "/api/test", method: "GET" },
     });
 
-    const events = subscriber.mock.calls.map(call => call[0] as TraceEvent);
-    const warning = events.find(e => e.type === "PERFORMANCE_WARNING");
+    const events = subscriber.mock.calls.map((call) => call[0] as TraceEvent);
+    const warning = events.find((e) => e.type === "PERFORMANCE_WARNING");
 
     expect(warning).toBeDefined();
     expect(warning?.metadata?.issue).toBe("Duplicate Request");
@@ -93,6 +112,8 @@ describe("PerformanceMonitor", () => {
       metadata: { url: "/api/test", method: "GET" },
     });
 
-    expect(emitter.getAll().some(event => event.type === "PERFORMANCE_WARNING")).toBe(false);
+    expect(
+      emitter.getAll().some((event) => event.type === "PERFORMANCE_WARNING"),
+    ).toBe(false);
   });
 });

@@ -1,4 +1,4 @@
-import { TraceEvent } from "@traceora/core";
+import { failedRequest, TraceEvent } from "@traceora/core";
 
 export const filters = [
   "All",
@@ -14,6 +14,7 @@ export const duration = (event: TraceEvent) =>
 export const time = (ms: number) =>
   ms >= 1000 ? (ms / 1000).toFixed(2) + " s" : +ms.toFixed(2) + " ms";
 export function failed(e: TraceEvent) {
+  if (e.type.startsWith("NETWORK_")) return failedRequest(e);
   return (
     e.type.includes("ERROR") ||
     e.metadata?.ok === false ||
@@ -45,7 +46,10 @@ export function category(e: TraceEvent) {
   return "All";
 }
 
-export function timeline(events: TraceEvent[]) {
+export function timeline(
+  events: TraceEvent[],
+  evidence: ReadonlySet<string> = new Set(),
+) {
   const groups = new Map<string, TraceEvent[]>();
   for (const event of events) {
     const key = event.traceId ? "trace:" + event.traceId : event.id;
@@ -83,15 +87,7 @@ export function timeline(events: TraceEvent[]) {
     const status = Number(matchingResponse?.metadata?.status) || undefined;
     const categories = new Set(items.map(category));
     if (request) categories.add("Network");
-    if (
-      items.some(
-        (e) =>
-          e.type === "COMPONENT_RENDER" ||
-          (e.type === "DATABASE_QUERY" && duration(e) >= 500) ||
-          (e.type === "NETWORK_RESPONSE" && duration(e) >= 1000),
-      )
-    )
-      categories.add("Perf");
+    if (items.some((e) => evidence.has(e.id))) categories.add("Perf");
     const search = items
       .map((e) =>
         [

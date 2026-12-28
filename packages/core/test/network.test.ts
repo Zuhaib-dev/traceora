@@ -317,6 +317,26 @@ describe("Network instrumentation", () => {
     expect(emitter.getAll()[4].type).toBe("USER_INTERACTION");
   });
 
+  it("assigns matching endpoint tokens without retaining query data or reusing tokens after clear", async () => {
+    cleanup = setupNetworkInstrumentation(emitter);
+    for (const url of ["/orders", "/orders", "/other", "/orders?q=private"])
+      await window.fetch(url);
+    const ids = () =>
+      emitter
+        .getAll()
+        .filter((e) => e.type === "NETWORK_REQUEST")
+        .map((e) => e.metadata?.endpointId);
+    const first = ids();
+    expect(first).toEqual([
+      "endpoint-1",
+      "endpoint-1",
+      "endpoint-2",
+      undefined,
+    ]);
+    emitter.clear();
+    await window.fetch("/orders");
+    expect(ids()[0]).not.toEqual(first[0]);
+  });
   it("matches mocks by method, origin and exact path", async () => {
     cleanup = setupNetworkInstrumentation(emitter);
     requestMocks()["GET http://localhost:3000/users"] = {

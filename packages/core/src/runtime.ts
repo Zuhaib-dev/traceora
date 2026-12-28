@@ -7,7 +7,7 @@ import {
 import { setupErrorInstrumentation } from "./errors";
 import { setupRouterInstrumentation } from "./router";
 import { setupConsoleInstrumentation } from "./console";
-import { setupWebVitals, PerformanceMonitor } from "./performance";
+import { setupWebVitals } from "./performance";
 import { createSession, type SessionOptions } from "./session";
 import type { EventEmitter } from "./EventEmitter";
 
@@ -101,8 +101,6 @@ export function createTraceRuntime(options: TraceRuntimeOptions = {}) {
           const dispose = setup(emitter, options);
           if (dispose) cleanup.push(dispose);
         }
-        const monitor = new PerformanceMonitor(emitter);
-        cleanup.push(() => monitor.dispose());
         if (!started) {
           started = true;
           emitter.emit({ type: "APP_START", source: "Application started" });

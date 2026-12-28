@@ -136,6 +136,25 @@ export function setupNetworkInstrumentation(
     }
   };
 
+  // Per-runtime equality tokens convey matching paths without exporting URLs.
+  const endpoints = new Map<string, string>();
+  let serial = 0;
+  function endpointId(url: string, method?: string) {
+    if (method?.toUpperCase() !== "GET" || url.includes("?")) return {};
+    const path = safeUrl(url);
+    if (path.length > 2048 || !/^https?:\/\//.test(path)) return {};
+    let id = endpoints.get(path);
+    if (!id) {
+      if (endpoints.size >= 256)
+        endpoints.delete(endpoints.keys().next().value!);
+      id = "endpoint-" + ++serial;
+      endpoints.set(path, id);
+    }
+    return { endpointId: id };
+  }
+  const unsubscribe = emitter.subscribeChanges((change) => {
+    if (change.type === "clear") endpoints.clear();
+  });
   const previousPolicy = emitter.canPropagate;
   emitter.canPropagate = allowed;
   window.fetch = async function (...args) {
@@ -208,6 +227,7 @@ export function setupNetworkInstrumentation(
         url: displayUrl,
         method,
         ...(trace.background ? { background: true } : {}),
+        ...endpointId(url, method),
         hasQuery: url.includes("?"),
         graphql: sanitizeTraceData(graphqlOperation),
 
@@ -386,6 +406,7 @@ export function setupNetworkInstrumentation(
             url: safeUrl(xhr._traceora_url ?? ""),
             method: xhr._traceora_method,
             ...(activeTrace.background ? { background: true } : {}),
+            ...endpointId(xhr._traceora_url, xhr._traceora_method),
             hasQuery: xhr._traceora_url.includes("?"),
           },
         });
@@ -496,6 +517,8 @@ export function setupNetworkInstrumentation(
 
   return () => {
     active = false;
+    unsubscribe();
+    endpoints.clear();
     if (emitter.canPropagate === allowed) emitter.canPropagate = previousPolicy;
     if (window.fetch === wrappedFetch) {
       window.fetch = originalFetch;

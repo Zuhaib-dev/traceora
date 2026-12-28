@@ -1,108 +1,74 @@
 import { EventEmitter } from "./EventEmitter";
-import { TraceEvent } from "./types";
+import { analyzeInsights, type InsightOptions } from "./insights";
+import type { TraceEvent } from "./types";
 
+/** Compatibility adapter for callers explicitly subscribing to legacy warnings.
+ * The runtime and panel derive findings without writing them into the timeline. */
 export class PerformanceMonitor {
-  private emitter: EventEmitter;
-  private renderCounts: Record<string, number[]> = {};
-  private requestHistory: { url: string; method: string; timestamp: number }[] =
-    [];
-
-  constructor(emitter: EventEmitter) {
-    this.emitter = emitter;
-    this.unsubscribe = this.emitter.subscribe(this.handleEvent.bind(this));
-  }
-
   private unsubscribe: () => void;
-
+  constructor(emitter: EventEmitter, options: InsightOptions = {}) {
+    let recent: TraceEvent[] = [];
+    const warned = new Map<string, string>();
+    this.unsubscribe = emitter.subscribeChanges((change) => {
+      if (change.type === "clear") {
+        recent = [];
+        warned.clear();
+        return;
+      }
+      const e = change.event;
+      if (
+        ![
+          "NETWORK_REQUEST",
+          "NETWORK_RESPONSE",
+          "NETWORK_ERROR",
+          "COMPONENT_RENDER",
+        ].includes(e.type)
+      )
+        return;
+      const windowMs = Math.max(1000, options.duplicateWindowMs ?? 500);
+      recent = recent.filter(
+        (row) =>
+          row.timestamp > e.timestamp - windowMs &&
+          row.id !== change.evicted?.id,
+      );
+      recent.push(e);
+      if (recent.length > 1000) recent.shift();
+      if (e.type !== "NETWORK_REQUEST" && e.type !== "COMPONENT_RENDER") return;
+      for (const f of analyzeInsights(recent, options)) {
+        if (
+          !f.evidenceIds.includes(e.id) ||
+          !["frequent-render", "duplicate-get"].includes(f.ruleId)
+        )
+          continue;
+        const key = JSON.stringify([
+          f.ruleId,
+          e.traceId,
+          e.metadata?.instanceId ?? e.source,
+        ]);
+        if (warned.get(key) === f.evidenceIds[0]) continue;
+        if (warned.size >= 1000) warned.delete(warned.keys().next().value!);
+        warned.set(key, f.evidenceIds[0]);
+        emitter.emit({
+          type: "PERFORMANCE_WARNING",
+          source: "PerformanceMonitor",
+          metadata: {
+            issue:
+              f.ruleId === "frequent-render"
+                ? "Excessive Rendering"
+                : "Duplicate Request",
+            component: e.source,
+            url: e.metadata?.url,
+            method: e.metadata?.method,
+            message: f.detail,
+            ruleId: f.ruleId,
+            evidenceIds: f.evidenceIds,
+          },
+        });
+      }
+    });
+  }
   dispose() {
     this.unsubscribe();
-  }
-
-  private handleEvent(event: TraceEvent) {
-    if (event.id === "__traceora_clear__") {
-      this.renderCounts = {};
-      this.requestHistory = [];
-      return;
-    }
-    if (event.type === "COMPONENT_RENDER") {
-      this.checkExcessiveRendering(event);
-    }
-
-    if (event.type === "NETWORK_REQUEST") {
-      this.checkDuplicateRequests(event);
-    }
-  }
-
-  private checkExcessiveRendering(event: TraceEvent) {
-    const component = event.source || "UnknownComponent";
-    const now = performance.now();
-
-    if (!this.renderCounts[component]) {
-      this.renderCounts[component] = [];
-    }
-
-    // Keep only renders within the last 1 second
-    this.renderCounts[component] = this.renderCounts[component].filter(
-      (t) => now - t < 1000,
-    );
-    this.renderCounts[component].push(now);
-
-    // If a component renders more than 5 times in 1 second, flag it!
-    if (this.renderCounts[component].length > 5) {
-      // Clear to avoid spamming the warning
-      this.renderCounts[component] = [];
-
-      this.emitter.emit({
-        type: "PERFORMANCE_WARNING",
-        source: "PerformanceMonitor",
-        metadata: {
-          issue: "Excessive Rendering",
-          component,
-          message: `<${component} /> rendered >5 times in 1 second. Check for useEffect loops or unstable object props.`,
-        },
-      });
-    }
-  }
-
-  private checkDuplicateRequests(event: TraceEvent) {
-    const { url, method } = event.metadata || {};
-    if (
-      !url ||
-      !method ||
-      event.metadata?.hasQuery ||
-      !["GET", "HEAD"].includes(String(method).toUpperCase())
-    )
-      return;
-
-    const now = performance.now();
-
-    // Clear old history (> 500ms)
-    this.requestHistory = this.requestHistory.filter(
-      (req) => now - req.timestamp < 500,
-    );
-
-    const isDuplicate = this.requestHistory.some(
-      (req) => req.url === url && req.method === method,
-    );
-
-    if (isDuplicate) {
-      this.emitter.emit({
-        type: "PERFORMANCE_WARNING",
-        source: "PerformanceMonitor",
-        metadata: {
-          issue: "Duplicate Request",
-          message: `Identical ${method} request to ${url} triggered within 500ms. Consider caching or debouncing.`,
-          url,
-          method,
-        },
-      });
-    } else {
-      this.requestHistory.push({
-        url: url as string,
-        method: method as string,
-        timestamp: now,
-      });
-    }
   }
 }
 

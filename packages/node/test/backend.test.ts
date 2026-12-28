@@ -92,3 +92,72 @@ describe("backend instrumentation", () => {
     expect(state.events[0].metadata?.args).not.toContain("private");
   });
 });
+
+it("derives request-scoped lookup shapes without serializing keys, values or model names in findings", async () => {
+  const state = { ...context(), requestId: "req" };
+  const run = traceoraPrismaExtension().query.$allModels.$allOperations;
+  await asyncLocalStorage.run(state, async () => {
+    await run({
+      model: "PrivateModel",
+      operation: "findMany",
+      args: {},
+      query: async () => [1, 2, 3],
+    });
+    for (let i = 0; i < 3; i++)
+      await run({
+        model: "PrivateModel",
+        operation: "findUnique",
+        args: { where: { privateField: "private-" + i } },
+        query: async () => ({}),
+      });
+  });
+  const { analyzeInsights, projectTraceEvent } = await import("@traceora/core");
+  const events = JSON.parse(serializeTraceEvents(state.events));
+  expect(JSON.stringify(events)).not.toContain("privateField");
+  expect(
+    events.map((e: { metadata: { lookupId?: string } }) => e.metadata.lookupId),
+  ).toEqual([undefined, "lookup-1", "lookup-1", "lookup-1"]);
+  const findings = analyzeInsights([
+    { id: "req", traceId: "trace", timestamp: 1, type: "NETWORK_REQUEST" },
+    ...events,
+  ]);
+  expect(findings[0]).toMatchObject({
+    ruleId: "n-plus-one",
+    confidence: "inferred",
+  });
+  expect(JSON.stringify(findings)).not.toContain("PrivateModel");
+  expect(
+    analyzeInsights([
+      { id: "req", traceId: "trace", timestamp: 1, type: "NETWORK_REQUEST" },
+      ...state.events.map((e) => projectTraceEvent(e, "collector")),
+    ]),
+  ).toEqual(findings);
+});
+it("separates Mongoose query shapes and tolerates unavailable filters", () => {
+  const pre = vi.fn(),
+    post = vi.fn();
+  traceoraMongoosePlugin({ pre, post });
+  const state = context();
+  asyncLocalStorage.run(state, () => {
+    for (const filter of [
+      () => ({ a: 1 }),
+      () => ({ b: 2 }),
+      () => {
+        throw Error("missing");
+      },
+    ]) {
+      const target = { model: { modelName: "Order" }, getQuery: filter };
+      pre.mock.calls
+        .find(([name]) => name === "findOne")![1]
+        .call(target, () => {});
+      post.mock.calls
+        .find(([name]) => name === "findOne")![1]
+        .call(target, {}, () => {});
+    }
+  });
+  expect(state.events.map((e) => e.metadata?.lookupId)).toEqual([
+    "lookup-1",
+    "lookup-2",
+    undefined,
+  ]);
+});

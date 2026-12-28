@@ -1,3 +1,4 @@
+import { analyzeInsights, type InsightOptions } from "./insights";
 import { projectTraceEvent } from "./privacy";
 import { isTraceEvent, sanitizeTraceData, TraceEvent } from "./types";
 
@@ -97,60 +98,15 @@ export function parseDiagnosticReport(
   return parsed;
 }
 
-/** Suggest likely bottlenecks using transparent thresholds and evidence. */
-export function analyzeTracePerformance(events: TraceEvent[]) {
-  const findings: Array<{
-    severity: "warning" | "info";
-    title: string;
-    detail: string;
-    eventIds: string[];
-  }> = [];
-  for (const event of events) {
-    const duration = Number(event.duration ?? event.metadata?.durationMs);
-    if (!Number.isFinite(duration)) continue;
-    if (event.type === "DATABASE_QUERY" && duration >= 500)
-      findings.push({
-        severity: "warning",
-        title: "Slow database query",
-        detail: `${event.source ?? "Query"} took ${Math.round(duration)} ms.`,
-        eventIds: [event.id],
-      });
-    if (event.type === "NETWORK_RESPONSE" && duration >= 1000)
-      findings.push({
-        severity: "warning",
-        title: "Slow network request",
-        detail: `${String(event.metadata?.method ?? "Request")} ${String(event.metadata?.url ?? "")} took ${Math.round(duration)} ms.`,
-        eventIds: [event.id],
-      });
-    if (
-      (event.type === "COMPONENT_RENDER" || event.type === "COMPONENT_MOUNT") &&
-      duration >= 16
-    )
-      findings.push({
-        severity: "info",
-        title: "Long component render",
-        detail: `${event.source ?? "Component"} took ${Math.round(duration * 100) / 100} ms to render.`,
-        eventIds: [event.id],
-      });
-  }
-  const renderGroups = new Map<string, TraceEvent[]>();
-  for (const event of events)
-    if (event.type === "COMPONENT_RENDER" && event.source) {
-      const group = renderGroups.get(event.source) ?? [];
-      group.push(event);
-      renderGroups.set(event.source, group);
-    }
-  for (const [source, renders] of renderGroups)
-    if (
-      renders.some(
-        (e, i) => i >= 9 && e.timestamp - renders[i - 9].timestamp < 1000,
-      )
-    )
-      findings.push({
-        severity: "info",
-        title: "Frequent component renders",
-        detail: `${source} rendered ${renders.length} times, including 10 commits within a second. Inspect its state and props updates.`,
-        eventIds: renders.map((event) => event.id),
-      });
-  return findings;
+/** Preserve the 0.5.2 presentation shape for existing consumers. */
+export function analyzeTracePerformance(
+  events: TraceEvent[],
+  options?: InsightOptions,
+) {
+  return analyzeInsights(events, options).map((f) => ({
+    severity: f.severity === "info" ? ("info" as const) : ("warning" as const),
+    title: f.title,
+    detail: f.detail,
+    eventIds: f.evidenceIds,
+  }));
 }

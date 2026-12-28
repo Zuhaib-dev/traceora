@@ -25,3 +25,4 @@ export * from "./privacy";
 export * from "./runtime";
 export * from "./session";
 export * from "./connection";
+export * from "./insights";

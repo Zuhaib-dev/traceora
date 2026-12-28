@@ -171,7 +171,7 @@ test("production bundle mounts with one React and no diagnostics", async ({
 }) => {
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
-  await page.goto("http://127.0.0.1:4198/");
+  await page.goto("http://127.0.0.1:14198/");
   await page.getByText("Add item").click();
   await expect(page.getByText(/Quantity.*2/)).toBeVisible();
   await expect(page.locator("[data-traceora]")).toHaveCount(0);
@@ -284,7 +284,7 @@ test("production does not load the panel or propagate a trace ID", async ({
     if (response.request().resourceType() === "script")
       scripts.push(response.text());
   });
-  await page.goto("http://127.0.0.1:4198/");
+  await page.goto("http://127.0.0.1:14198/");
   const request = page.waitForRequest("**/api/users");
   await page.getByText("Load users").click();
   expect((await request).headers()["x-traceora-traceid"]).toBeUndefined();
@@ -493,4 +493,56 @@ test("panel, ignored subtrees, editable content and synthetic clicks stay out of
   expect(
     (await events(page)).filter((e) => e.type === "USER_INTERACTION"),
   ).toEqual([]);
+});
+
+test("Perf links failed checkout evidence, supports rule suppression and reanalyzes offline reports", async ({
+  page,
+}) => {
+  await open(page);
+  await page.getByText("Auto checkout", { exact: true }).click();
+  await expect(page.locator("output")).toHaveText("HTTP 400");
+  const perf = page.getByRole("button", { name: "Perf", exact: true });
+  await perf.click();
+  const search = page.getByLabel("Search events");
+  await search.fill("failed-request");
+  const finding = page.locator(".finding");
+  await expect(finding).toHaveCount(1);
+  await expect(finding).toContainText("confirmed");
+  await expect(finding).toContainText("HTTP 400");
+  await finding.click();
+  await expect(page.locator(".inspector pre")).toContainText('"status": 400');
+  await page.getByTitle("Mute Failed request until reload").click();
+  await expect(finding).toHaveCount(0);
+  await page.getByRole("button", { name: "Restore 1 muted" }).click();
+  await expect(finding).toHaveCount(1);
+  await page
+    .locator("input[type=file]")
+    .setInputFiles("compatibility/0.5.2/checkout.json");
+  await expect(page.getByText("Report", { exact: true })).toBeVisible();
+  await perf.click();
+  await search.fill("failed-request");
+  await expect(finding).toContainText("HTTP 400");
+  await finding.click();
+  await expect(page.locator(".inspector pre")).toContainText('"status": 400');
+  await expect(page.getByText("Replay", { exact: true })).toHaveCount(0);
+});
+test("Perf shows a render burst with inspectable evidence without adding recursive warnings", async ({
+  page,
+}) => {
+  await open(page);
+  await page.getByRole("button", { name: "Perf", exact: true }).click();
+  await page.getByLabel("Search events").fill("frequent-render");
+  await expect(page.locator(".finding")).toHaveCount(0);
+  await page.getByRole("button", { name: /Render burst/ }).click();
+  await expect(page.locator(".finding").first()).toContainText(
+    "commits within one second",
+  );
+  const select = page
+    .getByLabel("Evidence for Frequent component renders")
+    .first();
+  await select.selectOption({ index: 2 });
+  await expect(page.locator(".inspector")).toContainText("COMPONENT RENDER");
+  expect(
+    (await events(page)).some((e) => e.type === "PERFORMANCE_WARNING"),
+  ).toBe(false);
 });

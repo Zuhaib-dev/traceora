@@ -28,6 +28,11 @@ const flags = new Set([
   "hasQuery",
   "automatic",
   "background",
+  "elapsedUntilCommit",
+  "mount",
+  "retry",
+  "polling",
+  "listRead",
 ]);
 
 // History keeps useful local labels but never raw URLs, payloads or stacks.
@@ -89,6 +94,40 @@ export function projectTraceEvent(
       Number.isFinite(v)
     )
       metadata[k] = v;
+    if (
+      k === "rowCount" &&
+      type === "DATABASE_QUERY" &&
+      typeof v === "number" &&
+      Number.isSafeInteger(v) &&
+      v >= 0
+    )
+      metadata[k] = v;
+    if (
+      k === "instanceId" &&
+      type === "COMPONENT_RENDER" &&
+      typeof v === "string" &&
+      /^(tree|react-[0-9]+)$/.test(v)
+    )
+      metadata[k] = v;
+    if (
+      k === "endpointId" &&
+      type === "NETWORK_REQUEST" &&
+      typeof v === "string" &&
+      /^endpoint-[0-9]+$/.test(v)
+    )
+      metadata[k] = v;
+    if (
+      k === "lookupId" &&
+      type === "DATABASE_QUERY" &&
+      typeof v === "string" &&
+      /^lookup-[0-9]+$/.test(v)
+    )
+      metadata[k] = v;
+    if (k === "attempt" && typeof v === "number" && v > 1)
+      metadata.retry = true;
+    if (k === "phase" && v === "mount") metadata.mount = true;
+    if ((k === "name" || k === "error") && v === "AbortError")
+      metadata.aborted = true;
     if (flags.has(k) && typeof v === "boolean") metadata[k] = v;
     if (k === "method" && typeof v === "string" && methods.has(v))
       metadata[k] = v;

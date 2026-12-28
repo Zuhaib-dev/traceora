@@ -5,7 +5,9 @@ const prompt = createInterface({
   input: process.stdin,
   output: process.stdout,
 });
-console.log("Traceora local collector · run pair, status, revoke or quit");
+console.log(
+  "Traceora local collector · run pair, status, insights, revoke or quit",
+);
 function pair() {
   console.log("Single-use code (2 minutes)", collector.issueCode());
 }
@@ -18,6 +20,22 @@ prompt.on("line", async (line) => {
     case "status": {
       const { events, generation, dropped } = await collector.read();
       console.log({ generation, events: events.length, dropped });
+      break;
+    }
+    case "insights": {
+      const findings = await collector.insights();
+      console.table(
+        findings
+          .slice(0, 20)
+          .map(({ ruleId, severity, confidence, detail, evidenceIds }) => ({
+            ruleId,
+            severity,
+            confidence,
+            detail,
+            event: evidenceIds[0],
+          })),
+      );
+      console.log(findings.length, "findings");
       break;
     }
     case "revoke":

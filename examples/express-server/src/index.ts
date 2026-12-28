@@ -102,6 +102,7 @@ app.post("/graphql", (_req, res) => {
   res.json({ data: { bears: [] } });
 });
 
-app.listen(4000, "127.0.0.1", () => {
-  console.log("🚀 Express Playground running on http://localhost:4000");
+const port = Number(process.env.TRACEORA_API_PORT ?? 4000);
+app.listen(port, "127.0.0.1", () => {
+  console.log("🚀 Express Playground running on http://localhost:" + port);
 });

@@ -26,7 +26,8 @@ import {
   createDiagnosticReport,
   parseDiagnosticReport,
   MAX_REPORT_BYTES,
-  analyzeTracePerformance,
+  analyzeInsights,
+  type InsightRule,
   requestMocks,
 } from "@traceora/core";
 import { Session, readSession, writeSession } from "./session";
@@ -70,7 +71,8 @@ function restore(key: string): Layout {
   return defaults;
 }
 
-export function DevtoolsHost({ session }: { session: Session }) {
+type PanelProps = { session: Session; insights?: Session["insights"] };
+export function DevtoolsHost({ session, insights }: PanelProps) {
   const [shadow, setShadow] = useState<ShadowRoot>();
   useEffect(() => {
     const host = document.createElement("div");
@@ -83,14 +85,14 @@ export function DevtoolsHost({ session }: { session: Session }) {
     ? createPortal(
         <>
           <style>{styles}</style>
-          <Panel session={session} />
+          <Panel session={session} insights={insights} />
         </>,
         shadow,
       )
     : null;
 }
 
-function Panel({ session }: { session: Session }) {
+function Panel({ session, insights = session.insights }: PanelProps) {
   const { emitter } = session;
   const storage = session.key + ":layout";
   const [layout, setLayout] = useState(() => restore(storage));
@@ -150,15 +152,43 @@ function Panel({ session }: { session: Session }) {
       cancelAnimationFrame(frame);
     };
   }, [open, paused, report, emitter]);
-  const groups = useMemo(() => timeline(events), [events]);
+  const [muted, setMuted] = useState<InsightRule[]>([]);
+  const [findingLimit, setFindingLimit] = useState(10);
   const findings = useMemo(
-    () => (filter === "Perf" ? analyzeTracePerformance(events) : []),
-    [events, filter],
+    () =>
+      filter === "Perf"
+        ? analyzeInsights(events, insights, {
+            projectId: "local",
+            sessionId: report ? "report" : "live",
+            generation: report ? 0 : emitter.revision.generation,
+          }).filter((f) => !muted.includes(f.ruleId))
+        : [],
+    [events, filter, insights, muted, report, emitter],
   );
+  const groups = useMemo(
+    () => timeline(events, new Set(findings.flatMap((f) => f.evidenceIds))),
+    [events, findings],
+  );
+  const term = query.trim().toLowerCase();
+  const matchingEvidence = new Set(
+    !term || !findings.length
+      ? []
+      : groups
+          .filter((g) => g.search.includes(term))
+          .flatMap((g) => g.items.map((e) => e.id)),
+  );
+  const visibleFindings = findings.filter(
+    (f) =>
+      [f.title, f.ruleId, f.detail, f.remediation, f.severity, f.confidence]
+        .join(" ")
+        .toLowerCase()
+        .includes(term) || f.evidenceIds.some((id) => matchingEvidence.has(id)),
+  );
+  const visibleIds = new Set(visibleFindings.flatMap((f) => f.evidenceIds));
   const matches = groups.filter(
     (g) =>
       (filter === "All" || g.categories.has(filter)) &&
-      g.search.includes(query.trim().toLowerCase()),
+      (g.search.includes(term) || g.items.some((e) => visibleIds.has(e.id))),
   );
   const current =
     matches.find((g) => g.items.some((e) => e.id === selection)) ?? matches[0];
@@ -373,6 +403,7 @@ function Panel({ session }: { session: Session }) {
                     patch({ filter: f });
                     setInspect(false);
                     setLimit(100);
+                    setFindingLimit(10);
                   }}
                 >
                   {f}
@@ -387,6 +418,7 @@ function Panel({ session }: { session: Session }) {
                 placeholder="Search events"
                 value={query}
                 onChange={(e) => {
+                  setFindingLimit(10);
                   setQuery(e.target.value);
                   setInspect(false);
                   setLimit(100);
@@ -396,21 +428,81 @@ function Panel({ session }: { session: Session }) {
           </div>
           <div className="body" data-detail={inspect && !!current}>
             <div className="list">
-              {findings.slice(0, 10).map((f) => (
-                <button
-                  className="finding"
-                  key={f.title + f.eventIds[0]}
-                  onClick={() => {
-                    patch({ filter: "All" });
-                    setQuery("");
-                    setLimit(groups.length);
-                    go(f.eventIds[0]);
-                  }}
+              {filter === "Perf" && (
+                <div className="insight-count">
+                  {visibleFindings.length}{" "}
+                  {visibleFindings.length === 1 ? "finding" : "findings"}
+                  {!!muted.length && (
+                    <button onClick={() => setMuted([])}>
+                      Restore {muted.length} muted
+                    </button>
+                  )}
+                </div>
+              )}
+              {visibleFindings.slice(0, findingLimit).map((f) => (
+                <div
+                  className="insight"
+                  key={
+                    f.ruleId +
+                    ":" +
+                    f.evidenceIds[0] +
+                    ":" +
+                    f.evidenceIds.at(-1)
+                  }
                 >
-                  <b>{f.title}</b>
-                  {f.detail}
-                </button>
+                  <button
+                    className="finding"
+                    data-level={f.severity}
+                    onClick={() => {
+                      go(f.evidenceIds[0]);
+                    }}
+                  >
+                    <b>{f.title}</b>
+                    <small>
+                      {f.severity} · {f.confidence} · {f.evidenceIds.length}{" "}
+                      {f.evidenceIds.length === 1 ? "event" : "events"}
+                    </small>
+                    <span>{f.detail}</span>
+                    <span>{f.remediation}</span>
+                  </button>
+                  <div className="evidence">
+                    {f.evidenceIds.length > 1 && (
+                      <select
+                        aria-label={"Evidence for " + f.title}
+                        value={
+                          selection && f.evidenceIds.includes(selection)
+                            ? selection
+                            : ""
+                        }
+                        onChange={(e) => go(e.target.value)}
+                      >
+                        <option value="" disabled>
+                          Inspect evidence
+                        </option>
+                        {f.evidenceIds.map((id, i) => (
+                          <option key={id} value={id}>
+                            {i + 1} · {id.slice(0, 12)}
+                          </option>
+                        ))}
+                      </select>
+                    )}
+                    <button
+                      title={"Mute " + f.title + " until reload"}
+                      onClick={() => setMuted((old) => [...old, f.ruleId])}
+                    >
+                      Mute rule
+                    </button>
+                  </div>
+                </div>
               ))}
+              {visibleFindings.length > findingLimit && (
+                <button
+                  className="more"
+                  onClick={() => setFindingLimit((n) => n + 10)}
+                >
+                  Show more findings
+                </button>
+              )}
               {matches.slice(0, limit).map((g) => {
                 const Icon =
                   g.main.type === "DATABASE_QUERY" ? Database : icons[g.kind];
@@ -450,7 +542,11 @@ function Panel({ session }: { session: Session }) {
               {!current && (
                 <div className="empty">
                   <Search />
-                  {events.length ? "No matching events" : "Waiting for events"}
+                  {filter === "Perf" && !term && events.length
+                    ? "No findings or performance signals"
+                    : events.length
+                      ? "No matching events"
+                      : "Waiting for events"}
                   {!!events.length && (
                     <button onClick={reset}>Reset filters</button>
                   )}

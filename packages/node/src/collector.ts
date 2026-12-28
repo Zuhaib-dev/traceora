@@ -1,5 +1,7 @@
 import {
   isTraceEvent,
+  analyzeInsights,
+  type InsightOptions,
   projectTraceEvent,
   type TraceEvent,
   type CollectorReply,
@@ -101,6 +103,7 @@ export async function startCollector(
     ![maxEvents, maxBytes, ttl].every((n) => Number.isSafeInteger(n) && n > 0)
   )
     throw Error("Invalid collector capacity");
+  const projectId = secret();
   let reader = secret();
   let code = "",
     deadline = 0,
@@ -284,6 +287,20 @@ export async function startCollector(
     },
     revoke,
     read: () => localCall(project, { version: 1, op: "read", token: reader }),
+    async insights(options?: InsightOptions) {
+      const result = await localCall(project, {
+        version: 1,
+        op: "read",
+        token: reader,
+      });
+      if (!result.session || result.generation === undefined || !result.events)
+        return [];
+      return analyzeInsights(result.events, options, {
+        projectId,
+        sessionId: result.session,
+        generation: result.generation,
+      });
+    },
     async close() {
       clearInterval(expiry);
       revoke();
