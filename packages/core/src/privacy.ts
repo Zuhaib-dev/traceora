@@ -20,7 +20,15 @@ const numeric = new Set([
   "status",
   "value",
 ]);
-const flags = new Set(["server", "mocked", "ok", "aborted", "hasQuery"]);
+const flags = new Set([
+  "server",
+  "mocked",
+  "ok",
+  "aborted",
+  "hasQuery",
+  "automatic",
+  "background",
+]);
 
 // History keeps useful local labels but never raw URLs, payloads or stacks.
 // Shared outputs use structural data only. Never spread untrusted input fields.
@@ -54,6 +62,15 @@ export function projectTraceEvent(
       "HistoryAPI",
       "React tree",
     ].includes(event.source)
+  )
+    out.source = event.source;
+  if (
+    type === "USER_INTERACTION" &&
+    event.metadata?.automatic === true &&
+    event.source &&
+    ["Click button", "Click link", "Submit form", "Navigate"].includes(
+      event.source,
+    )
   )
     out.source = event.source;
   if (!event.metadata) return out;

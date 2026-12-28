@@ -152,6 +152,13 @@ export function readLegacyTraces(
       }
       if (
         rootKind === "unknown" &&
+        event.type === "NETWORK_REQUEST" &&
+        !event.parentId &&
+        event.metadata?.background === true
+      )
+        rootKind = "background";
+      if (
+        rootKind === "unknown" &&
         event.type === "USER_INTERACTION" &&
         !event.parentId
       ) {

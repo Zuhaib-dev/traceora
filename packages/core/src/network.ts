@@ -1,3 +1,9 @@
+import {
+  actionRoot,
+  automaticEnabled,
+  markSuppliedTrace,
+} from "./interactions";
+import { traceIdForRoot } from "./identity";
 import { EventEmitter, TraceHandle } from "./EventEmitter";
 import { sanitizeTraceData, isTraceEvent } from "./types";
 
@@ -94,13 +100,25 @@ export function setupNetworkInstrumentation(
     method: string,
     url: string,
     id?: string | null,
-  ): TraceHandle & { root?: string } {
-    if (id && isTraceId(id))
+  ): TraceHandle & { root?: string; background?: boolean } {
+    if (id && isTraceId(id)) {
+      markSuppliedTrace(emitter);
       return {
         traceId: id,
         root: emitter.getInteractionId(id),
         emit: (event) => emitter.emit({ ...event, traceId: id }),
       };
+    }
+    if (automaticEnabled(emitter)) {
+      const action = actionRoot(emitter);
+      const traceId = action?.traceId ?? traceIdForRoot();
+      return {
+        traceId,
+        root: action?.id,
+        background: !action,
+        emit: (event) => emitter.emit({ ...event, traceId }),
+      };
+    }
     const trace = emitter.startTrace(method + " " + url, { url, method });
     return { ...trace, root: emitter.getInteractionId(trace.traceId) };
   }
@@ -189,6 +207,7 @@ export function setupNetworkInstrumentation(
       metadata: {
         url: displayUrl,
         method,
+        ...(trace.background ? { background: true } : {}),
         hasQuery: url.includes("?"),
         graphql: sanitizeTraceData(graphqlOperation),
 
@@ -366,6 +385,7 @@ export function setupNetworkInstrumentation(
           metadata: {
             url: safeUrl(xhr._traceora_url ?? ""),
             method: xhr._traceora_method,
+            ...(activeTrace.background ? { background: true } : {}),
             hasQuery: xhr._traceora_url.includes("?"),
           },
         });

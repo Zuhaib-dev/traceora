@@ -1,3 +1,4 @@
+import { observeActions } from "../src/interactions";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { EventEmitter } from "../src/EventEmitter";
 import { EventStore } from "../src/EventStore";
@@ -18,6 +19,8 @@ describe("Network instrumentation", () => {
     );
     vi.stubGlobal("window", {
       fetch: fetchMock,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
       location: { origin: "http://localhost:3000" },
     });
   });
@@ -290,6 +293,28 @@ describe("Network instrumentation", () => {
     expect(fetchMock.mock.calls[1][1].headers.get("x-traceora-traceid")).toBe(
       trace.traceId,
     );
+  });
+
+  it("uses background request roots only in automatic mode", async () => {
+    cleanup = setupNetworkInstrumentation(emitter);
+    const stop = observeActions(emitter);
+    try {
+      await window.fetch("/poll");
+      await window.fetch("/poll");
+      const [first, res, second] = emitter.getAll();
+      expect(first).toMatchObject({
+        type: "NETWORK_REQUEST",
+        metadata: { background: true },
+      });
+      expect(first.parentId).toBeUndefined();
+      expect(second.traceId).not.toBe(first.traceId);
+      expect(res.parentId).toBe(first.id);
+      expect(emitter.getAll()).toHaveLength(4);
+    } finally {
+      stop();
+    }
+    await window.fetch("/legacy");
+    expect(emitter.getAll()[4].type).toBe("USER_INTERACTION");
   });
 
   it("matches mocks by method, origin and exact path", async () => {

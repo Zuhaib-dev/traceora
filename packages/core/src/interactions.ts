@@ -8,6 +8,7 @@ type Action = {
   generation: number;
   root?: Root;
   waitsForSubmit?: boolean;
+  supplied?: boolean;
 };
 type Context = { current: () => Action | undefined };
 const contexts = new WeakMap<EventEmitter, Context>();
@@ -22,6 +23,11 @@ export function automaticEnabled(emitter: EventEmitter) {
 function current(emitter: EventEmitter) {
   const action = contexts.get(emitter)?.current();
   if (action?.generation === emitter.revision.generation) return action;
+}
+
+export function markSuppliedTrace(emitter: EventEmitter) {
+  const action = current(emitter);
+  if (action) action.supplied = true;
 }
 
 export function claimExplicit(emitter: EventEmitter, root: Root) {
@@ -109,6 +115,7 @@ export function observeActions(emitter: EventEmitter) {
     if (
       action.generation === emitter.revision.generation &&
       !action.root &&
+      !action.supplied &&
       action.label !== "Navigate"
     )
       materialize(emitter, action);

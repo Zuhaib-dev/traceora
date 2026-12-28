@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { describe, it, expect } from "vitest";
 import {
   readLegacyTraces,
+  projectTraceEvent,
   parseDiagnosticReport,
   EventEmitter,
   EventStore,
@@ -191,4 +192,22 @@ describe("legacy trace reader", () => {
     const structured = { ...a, schemaVersion: 2 };
     expect(() => readLegacyTraces([structured], producer)).toThrow(/Invalid/);
   });
+});
+
+it("keeps automatic root kinds after history and report filtering", () => {
+  for (const destination of ["history", "report"] as const) {
+    const project = (e: TraceEvent) => projectTraceEvent(e, destination);
+    const poll = event("poll", "NETWORK_REQUEST", undefined, {
+      background: true,
+    });
+    const click = {
+      ...event("action", "USER_INTERACTION", undefined, { automatic: true }),
+      source: "Click button",
+      traceId: "action",
+    };
+    const [a, b] = readLegacyTraces([project(poll), project(click)], producer);
+    expect(a.rootKind).toBe("background");
+    expect(b.rootKind).toBe("interaction");
+    expect(b.events[0].source).toBe("Click button");
+  }
 });
