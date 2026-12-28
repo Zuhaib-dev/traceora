@@ -9,3 +9,15 @@ export * from "./router";
 export * from "./state";
 export * from "./diagnostics";
 export * from "./otel";
+export type * from "./tracing/records";
+export {
+  isTraceDescriptor,
+  isTraceProducer,
+  isStructuredTraceEvent,
+  isTraceFinding,
+} from "./tracing/validate";
+export {
+  buildTraceSnapshot,
+  type TraceSnapshotOptions,
+} from "./tracing/snapshot";
+export { readLegacyTraces } from "./tracing/legacy";
