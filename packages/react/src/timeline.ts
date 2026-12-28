@@ -58,15 +58,28 @@ export function timeline(events: TraceEvent[]) {
   return Array.from(groups, ([id, items]) => {
     const last = items[items.length - 1];
     const error = items.find(failed);
-    const request = items.find((e) => e.type === "NETWORK_REQUEST");
     const response =
       items.find((e) => e.type === "NETWORK_RESPONSE" && failed(e)) ??
       items.find((e) => e.type === "NETWORK_RESPONSE");
+    const parent = items.find(
+      (e) => e.id === error?.parentId && e.type === "NETWORK_REQUEST",
+    );
+    const request =
+      parent ??
+      items.find(
+        (e) => e.type === "NETWORK_REQUEST" && e.id === response?.parentId,
+      ) ??
+      items.find((e) => e.type === "NETWORK_REQUEST");
     const root = items.find((e) => e.type === "USER_INTERACTION") ?? items[0];
     const main = error ?? request ?? root;
     const title = request && root.metadata?.url ? label(request) : label(root);
     const kind = category(main);
-    const status = Number(response?.metadata?.status) || undefined;
+    const matchingResponse = parent
+      ? items.find(
+          (e) => e.type === "NETWORK_RESPONSE" && e.parentId === parent.id,
+        )
+      : response;
+    const status = Number(matchingResponse?.metadata?.status) || undefined;
     const categories = new Set(items.map(category));
     if (request) categories.add("Network");
     if (
@@ -108,7 +121,7 @@ export function timeline(events: TraceEvent[]) {
       elapsed:
         items.length > 1
           ? Math.max(
-              duration(response ?? main),
+              duration(matchingResponse ?? main),
               last.timestamp - root.timestamp,
             )
           : duration(main),

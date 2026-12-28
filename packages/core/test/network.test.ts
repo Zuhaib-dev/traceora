@@ -53,6 +53,9 @@ describe("Network instrumentation", () => {
     expect(events[2].metadata).toMatchObject({ status: 200, sizeBytes: 11 });
 
     const requestConfig = fetchMock.mock.calls[0][1] as RequestInit;
+    expect(new Headers(requestConfig.headers).has("x-traceora-requestid")).toBe(
+      false,
+    );
     expect(new Headers(requestConfig.headers).get("x-traceora-traceid")).toBe(
       events[0].traceId,
     );
@@ -179,7 +182,9 @@ describe("Network instrumentation", () => {
     }
   });
   it("does not attach trace headers to protocol-relative external URLs or no-cors requests", async () => {
-    cleanup = setupNetworkInstrumentation(emitter);
+    cleanup = setupNetworkInstrumentation(emitter, {
+      propagateRequestId: true,
+    });
     vi.stubGlobal("fetch", window.fetch);
     const trace = emitter.startTrace("load");
     await trace.fetch("//other.test/data");
@@ -188,6 +193,105 @@ describe("Network instrumentation", () => {
     for (const [, opts] of fetchMock.mock.calls)
       expect(new Headers(opts?.headers).has("x-traceora-traceid")).toBe(false);
   });
+  it("pairs sibling requests in reverse completion order and rejects a mismatched echo", async () => {
+    cleanup = setupNetworkInstrumentation(emitter, {
+      propagateRequestId: true,
+    });
+    vi.stubGlobal("fetch", window.fetch);
+    const trace = emitter.startTrace("load");
+    const finish: Array<(echo?: string) => void> = [];
+    fetchMock.mockImplementation(
+      (url: string, init: RequestInit) =>
+        new Promise<Response>((resolve) => {
+          const id = new Headers(init.headers).get("x-traceora-requestid")!;
+          finish.push((echo = id) =>
+            resolve(
+              new Response(null, {
+                headers: {
+                  "X-Traceora-RequestId": echo,
+                  "X-Traceora-Events": JSON.stringify([
+                    {
+                      type: "DATABASE_QUERY",
+                      id: url.slice(1),
+                      timestamp: 1,
+                      traceId: trace.traceId,
+                      parentId: echo,
+                    },
+                  ]),
+                },
+              }),
+            ),
+          );
+        }),
+    );
+    const a = trace.fetch("/a"),
+      b = trace.fetch("/b"),
+      c = trace.fetch("/c");
+    const requests = emitter
+      .getAll()
+      .filter((e) => e.type === "NETWORK_REQUEST");
+    finish[2](requests[0].id);
+    await c;
+    finish[1]();
+    await b;
+    finish[0]();
+    await a;
+    expect(
+      emitter
+        .getAll()
+        .filter((e) => e.type === "DATABASE_QUERY")
+        .map((e) => [e.id, e.parentId]),
+    ).toEqual([
+      ["b", requests[1].id],
+      ["a", requests[0].id],
+    ]);
+    expect(
+      emitter
+        .getAll()
+        .filter((e) => e.type === "NETWORK_RESPONSE")
+        .map((e) => e.parentId),
+    ).toEqual(requests.reverse().map((e) => e.id));
+  });
+
+  it("does not repopulate a cleared session with pending work", async () => {
+    cleanup = setupNetworkInstrumentation(emitter);
+    const pending = window.fetch("/slow");
+    emitter.clear();
+    expect((await pending).status).toBe(200);
+    expect(emitter.getAll()).toEqual([]);
+  });
+
+  it("preserves application headers and identifies aborted fetches", async () => {
+    cleanup = setupNetworkInstrumentation(emitter, {
+      propagateRequestId: true,
+    });
+    const error = new DOMException("cancelled", "AbortError");
+    fetchMock.mockRejectedValueOnce(error);
+    await expect(
+      window.fetch("/cancel", {
+        headers: { "X-Traceora-RequestId": "caller" },
+      }),
+    ).rejects.toBe(error);
+    expect(fetchMock.mock.calls[0][1].headers.get("x-traceora-requestid")).toBe(
+      "caller",
+    );
+    expect(emitter.getAll().at(-1)).toMatchObject({
+      type: "NETWORK_ERROR",
+      metadata: { aborted: true },
+    });
+  });
+
+  it("restricts standalone trace handles to same origin", async () => {
+    vi.stubGlobal("fetch", fetchMock);
+    const trace = emitter.startTrace("load");
+    await trace.fetch("//other.test/data");
+    await trace.fetch("/local");
+    expect(fetchMock.mock.calls[0][1].headers).toBeUndefined();
+    expect(fetchMock.mock.calls[1][1].headers.get("x-traceora-traceid")).toBe(
+      trace.traceId,
+    );
+  });
+
   it("matches mocks by method, origin and exact path", async () => {
     cleanup = setupNetworkInstrumentation(emitter);
     requestMocks()["GET http://localhost:3000/users"] = {

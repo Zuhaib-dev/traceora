@@ -16,6 +16,18 @@ function eventId() {
   ).join("");
 }
 
+function sameOrigin(url: string) {
+  try {
+    return (
+      typeof window !== "undefined" &&
+      new URL(url, window.location.href || window.location.origin).origin ===
+        window.location.origin
+    );
+  } catch {
+    return false;
+  }
+}
+
 export class EventEmitter {
   private store: EventStore;
   private listeners: Array<(event: TraceEvent) => void> = [];
@@ -123,8 +135,7 @@ export class EventEmitter {
         )
           return fetch(input, init);
         const url = input instanceof Request ? input.url : String(input);
-        if (this.canPropagate && !this.canPropagate(url))
-          return fetch(input, init);
+        if (!(this.canPropagate ?? sameOrigin)(url)) return fetch(input, init);
         const headers = new Headers(
           init.headers ??
             (input instanceof Request ? input.headers : undefined),

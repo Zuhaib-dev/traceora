@@ -23,3 +23,11 @@ Read incrementally with readPage and pass its next cursor back to the same store
 Use createTraceRuntime with enabled set to true, then call connect in the browser and retain its release function. Release each connection on unmount. The last release disposes instrumentation. A later connection can resume the same session. The standalone runtime defaults to disabled.
 
 React retains the development default. Nested providers inherit their outer provider's session and policy. Independent roots queue for ownership of document globals, so only one captures browser instrumentation at a time. Give separate projects distinct storageKey values. Changing capture rules recreates the runtime.
+
+## Request identity
+
+Set `propagateRequestId: true` on the runtime or React provider to send each browser request event ID in `X-Traceora-RequestId`. This is off by default. For trusted cross-origin development servers, configure allowedTracingOrigins, allow both Traceora ID request headers and expose X-Traceora-RequestId and X-Traceora-Events on responses. Standalone trace handles without instrumentation only add trace IDs for same-origin browser requests.
+
+Express and Next validate request IDs inside an enabled trace. Node uses the ID as the default parent for server events, preserving explicit child links. Responses with events echo a valid request ID. A mismatched echo discards the telemetry while leaving the application response intact. With older servers, parentless events attach to the request that received the response. IDs only correlate work and grant no access.
+
+The browser suite runs the playground's explicit checkout through Express, searches the error and reopens a report. A second fixture delays that checkout until an ordinary fetch checkout and a poll finish. Each request keeps its own server events. Automatic click attribution is a separate Phase 2 task.

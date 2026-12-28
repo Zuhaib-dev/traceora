@@ -7,7 +7,7 @@ const app = express();
 // 1. Enable CORS and expose the custom header so the frontend can read it!
 app.use(
   cors({
-    exposedHeaders: ["X-Traceora-Events"],
+    exposedHeaders: ["X-Traceora-Events", "X-Traceora-RequestId"],
   }),
 );
 

@@ -4,7 +4,7 @@ import type { Request, Response } from "express";
 afterEach(() => {
   vi.unstubAllEnvs();
 });
-function run(id: string, enabled?: boolean) {
+function run(id: string, enabled?: boolean, requestId?: string) {
   const headers = new Map<string, string>();
   const res = {
     setHeader: headers.set.bind(headers),
@@ -12,7 +12,9 @@ function run(id: string, enabled?: boolean) {
   };
   const send = res.writeHead;
   traceora({ enabled })(
-    { headers: { "x-traceora-traceid": id } } as unknown as Request,
+    {
+      headers: { "x-traceora-traceid": id, "x-traceora-requestid": requestId },
+    } as unknown as Request,
     res as unknown as Response,
     () => {
       emitTraceEvent({ type: "DATABASE_QUERY", source: "products" });
@@ -36,4 +38,20 @@ it("skips disabled or invalid contexts", () => {
   expect(run("trace").size).toBe(0);
   expect(run("bad id", true).size).toBe(0);
   expect(run("trace", false).size).toBe(0);
+});
+
+it("accepts bounded request IDs only in enabled contexts", () => {
+  const headers = run("trace", true, "req-1");
+  expect(headers.get("X-Traceora-RequestId")).toBe("req-1");
+  expect(JSON.parse(headers.get("X-Traceora-Events")!)[0].parentId).toBe(
+    "req-1",
+  );
+  for (const id of ["bad id", "a".repeat(129), ""]) {
+    const legacy = run("trace", true, id);
+    expect(legacy.has("X-Traceora-RequestId")).toBe(false);
+    expect(
+      JSON.parse(legacy.get("X-Traceora-Events")!)[0].parentId,
+    ).toBeUndefined();
+  }
+  expect(run("trace", false, "req-1").size).toBe(0);
 });

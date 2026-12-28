@@ -1,5 +1,6 @@
 import {
   serverTraceId,
+  serverRequestId,
   TraceoraServerOptions,
   asyncLocalStorage,
   TraceoraContext,
@@ -31,6 +32,7 @@ export function withTraceora<Req extends Request, Args extends unknown[]>(
 
     const context: TraceoraContext = {
       traceId,
+      requestId: serverRequestId(req.headers.get("x-traceora-requestid")),
       events: [],
     };
 
@@ -40,6 +42,8 @@ export function withTraceora<Req extends Request, Args extends unknown[]>(
       if (context.events.length) {
         try {
           // Preserve Next's internal response symbols for redirects and rewrites.
+          if (context.requestId)
+            response.headers.set("X-Traceora-RequestId", context.requestId);
           response.headers.set("Cache-Control", "private, no-store");
           response.headers.set(
             "X-Traceora-Events",

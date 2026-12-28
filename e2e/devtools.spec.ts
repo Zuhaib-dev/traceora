@@ -76,6 +76,7 @@ test("failure crosses the Express boundary and can be searched, exported and reo
   page,
 }, testInfo) => {
   await open(page);
+  const checkout = page.waitForResponse("**/api/checkout");
   await page.getByRole("button", { name: "Checkout", exact: true }).click();
   await expect(page.locator("output")).toHaveText("HTTP 400");
   await page.getByLabel("Search events").fill("Payment Processor");
@@ -85,6 +86,9 @@ test("failure crosses the Express boundary and can be searched, exported and reo
   const request = trace.find(
     (e) => e.source === "window.fetch" && e.type === "NETWORK_REQUEST",
   )!;
+  const response = await checkout;
+  expect(response.request().headers()["x-traceora-requestid"]).toBe(request.id);
+  expect(response.headers()["x-traceora-requestid"]).toBe(request.id);
   const server = trace.find((e) => e.source === "Payment Processor")!;
   expect(server).toMatchObject({
     parentId: request.id,
@@ -222,6 +226,11 @@ test("XHR reuse removes finished listeners and omits query parameters", async ({
   page,
 }) => {
   await open(page);
+  const ids: string[] = [];
+  page.on("request", (req) => {
+    if (req.resourceType() === "xhr")
+      ids.push(req.headers()["x-traceora-requestid"]);
+  });
   await page.evaluate(async () => {
     const xhr = new XMLHttpRequest();
     for (const url of [
@@ -241,6 +250,7 @@ test("XHR reuse removes finished listeners and omits query parameters", async ({
   expect(data.filter((e) => e.type === "DATABASE_QUERY")).toHaveLength(2);
   const requests = data.filter((e) => e.type === "NETWORK_REQUEST");
   expect(requests).toHaveLength(2);
+  expect(ids).toEqual(requests.map((r) => r.id));
   for (const request of requests) {
     const children = data.filter((e) => e.parentId === request.id);
     expect(children.map((e) => e.type)).toEqual([
@@ -295,4 +305,83 @@ test("legacy panel registration survives route unmounts and renders only once", 
   await expect(panel(page)).toBeVisible();
   await page.getByText("Try again").click();
   await expect(panel(page)).toHaveCount(1);
+});
+
+test("overlapping checkouts and an unrelated poll keep independent requests", async ({
+  page,
+}) => {
+  await open(page);
+  let release!: () => void;
+  const wait = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route(
+    "**/api/checkout",
+    async (route) => {
+      await wait;
+      await route.continue();
+    },
+    { times: 1 },
+  );
+  const started = page.waitForRequest("**/api/checkout");
+  await page.getByRole("button", { name: "Checkout", exact: true }).click();
+  await started;
+  try {
+    await page.evaluate(async () => {
+      await Promise.all([
+        fetch("/api/checkout", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: "{}",
+        }),
+        fetch("/api/users"),
+      ]);
+    });
+  } finally {
+    release();
+  }
+  await expect(page.locator("output")).toHaveText("HTTP 400");
+  const data = await events(page);
+  const requests = data.filter(
+    (e) => e.type === "NETWORK_REQUEST" && e.source === "window.fetch",
+  );
+  expect(requests).toHaveLength(3);
+  expect(new Set(requests.map((e) => e.traceId)).size).toBe(3);
+  const responses = data.filter((e) => e.type === "NETWORK_RESPONSE");
+  expect(responses).toHaveLength(3);
+  expect(responses.at(-1)?.parentId).toBe(requests[0].id);
+  for (const req of requests) {
+    const children = data.filter((e) => e.parentId === req.id);
+    const poll = String(req.metadata?.url).endsWith("/users");
+    expect(
+      children.find((e) => e.type === "NETWORK_RESPONSE")?.metadata?.status,
+    ).toBe(poll ? 200 : 400);
+    expect(
+      children.find((e) => e.source === (poll ? "MySQL" : "Payment Processor"))
+        ?.traceId,
+    ).toBe(req.traceId);
+  }
+});
+
+test("XHR cancellation and clear discard late responses", async ({ page }) => {
+  await open(page);
+  await page.evaluate(() => {
+    const xhr = new XMLHttpRequest();
+    xhr.open("GET", "/api/users");
+    xhr.send();
+    xhr.abort();
+  });
+  const error = (await events(page)).find((e) => e.type === "NETWORK_ERROR");
+  expect(error?.metadata?.aborted).toBe(true);
+  await page.evaluate(async () => {
+    const xhr = new XMLHttpRequest();
+    xhr.open("GET", "/api/users");
+    await new Promise<void>((resolve, reject) => {
+      xhr.onload = () => resolve();
+      xhr.onerror = reject;
+      xhr.send();
+      window.__traceora_emitter!.clear();
+    });
+  });
+  expect((await events(page)).filter((e) => e.traceId)).toEqual([]);
 });

@@ -18,11 +18,16 @@ export function serverTraceId(
     !options.allowedOrigins.includes(origin)
   )
     return;
+  return serverRequestId(id);
+}
+
+export function serverRequestId(id: unknown) {
   if (typeof id === "string" && /^[A-Za-z0-9_-]{1,128}$/.test(id)) return id;
 }
 
 export interface TraceoraContext {
   traceId: string;
+  requestId?: string;
   events: TraceEvent[];
 }
 
@@ -49,6 +54,7 @@ export function emitTraceEvent(
     projectTraceEvent(
       {
         ...event,
+        parentId: event.parentId ?? context.requestId,
         id: crypto.randomUUID(),
         traceId: context.traceId,
         timestamp: Date.now(),

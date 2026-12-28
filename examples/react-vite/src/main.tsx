@@ -16,6 +16,7 @@ createRoot(document.getElementById("root")!).render(
         devtools: legacy ? undefined : true,
         storageKey: "playground",
         captureRequestBodies: true,
+        propagateRequestId: true,
       }}
     >
       <TraceoraErrorBoundary>

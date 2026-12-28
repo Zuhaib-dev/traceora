@@ -2,6 +2,7 @@ import type { RequestHandler } from "express";
 import {
   asyncLocalStorage,
   serverTraceId,
+  serverRequestId,
   serializeTraceEvents,
   TraceoraContext,
   TraceoraServerOptions,
@@ -15,7 +16,11 @@ export function traceora(options: TraceoraServerOptions = {}): RequestHandler {
       options,
     );
     if (!traceId) return next();
-    const context: TraceoraContext = { traceId, events: [] };
+    const context: TraceoraContext = {
+      traceId,
+      requestId: serverRequestId(req.headers["x-traceora-requestid"]),
+      events: [],
+    };
     // Node's first header commit covers json, end, explicit writeHead and streams.
     const writeHead = res.writeHead;
     res.writeHead = function (
@@ -25,6 +30,8 @@ export function traceora(options: TraceoraServerOptions = {}): RequestHandler {
       res.writeHead = writeHead;
       if (!res.headersSent && context.events.length) {
         try {
+          if (context.requestId)
+            res.setHeader("X-Traceora-RequestId", context.requestId);
           res.setHeader("Cache-Control", "private, no-store");
           res.setHeader(
             "X-Traceora-Events",

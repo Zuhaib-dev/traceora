@@ -16,6 +16,8 @@ export interface NetworkInstrumentationConfig {
   allowedTracingOrigins?: (string | RegExp)[];
   captureRequestBodies?: boolean;
   captureRequestHeaders?: boolean;
+  /** Opt in only when the server accepts the extra CORS header. */
+  propagateRequestId?: boolean;
 }
 
 export function setupNetworkInstrumentation(
@@ -58,7 +60,14 @@ export function setupNetworkInstrumentation(
     }
   }
 
-  function receive(raw: string | null, traceId: string, parentId: string) {
+  const requestHeader = "x-traceora-requestid";
+  function receive(
+    raw: string | null,
+    traceId: string,
+    parentId: string,
+    echoed?: string | null,
+  ) {
+    if (echoed != null && echoed !== parentId) return;
     if (!raw || raw.length > 8192) return;
     try {
       const incoming: unknown = JSON.parse(raw);
@@ -172,6 +181,7 @@ export function setupNetworkInstrumentation(
       // Not JSON, ignore
     }
 
+    const generation = emitter.revision.generation;
     const request = trace.emit({
       type: "NETWORK_REQUEST",
       parentId: trace.root,
@@ -206,6 +216,9 @@ export function setupNetworkInstrumentation(
       },
     });
 
+    const propagate = shouldInject && instrumentationConfig?.propagateRequestId;
+    if (propagate && !headers.has(requestHeader))
+      headers.set(requestHeader, request.id);
     const startTime = performance.now();
 
     try {
@@ -225,12 +238,14 @@ export function setupNetworkInstrumentation(
           )
         : await originalFetch.apply(this, newArgs);
       const duration = performance.now() - startTime;
-      if (!active) return response;
+      if (!active || generation !== emitter.revision.generation)
+        return response;
       if (shouldInject)
         receive(
           response.headers.get("x-traceora-events"),
           trace.traceId,
           request.id,
+          propagate ? response.headers.get(requestHeader) : null,
         );
 
       const contentLength = response.headers.get("content-length");
@@ -253,7 +268,7 @@ export function setupNetworkInstrumentation(
 
       return response;
     } catch (error) {
-      if (!active) throw error;
+      if (!active || generation !== emitter.revision.generation) throw error;
       const duration = performance.now() - startTime;
 
       trace.emit({
@@ -264,6 +279,9 @@ export function setupNetworkInstrumentation(
         metadata: {
           url: displayUrl,
           method,
+          ...(error instanceof Error && error.name === "AbortError"
+            ? { aborted: true }
+            : {}),
           error: error instanceof Error ? error.message : String(error),
         },
       });
@@ -340,6 +358,7 @@ export function setupNetworkInstrumentation(
         }
 
         xhr._traceora_startTime = performance.now();
+        const generation = emitter.revision.generation;
         const request = activeTrace.emit({
           parentId: activeTrace.root,
           type: "NETWORK_REQUEST",
@@ -350,6 +369,11 @@ export function setupNetworkInstrumentation(
             hasQuery: xhr._traceora_url.includes("?"),
           },
         });
+
+        const propagate =
+          shouldInject && instrumentationConfig?.propagateRequestId;
+        if (propagate && xhr._traceora_headers?.[requestHeader] === undefined)
+          originalXhrSetRequestHeader!.call(xhr, requestHeader, request.id);
 
         const handleLoad = () => {
           const startTime = xhr._traceora_startTime;
@@ -373,6 +397,7 @@ export function setupNetworkInstrumentation(
               xhr.getResponseHeader("x-traceora-events"),
               activeTrace.traceId,
               request.id,
+              propagate ? xhr.getResponseHeader(requestHeader) : null,
             );
           xhr._traceora_trace.emit({
             parentId: request.id,
@@ -389,7 +414,7 @@ export function setupNetworkInstrumentation(
           });
         };
 
-        const handleError = () => {
+        const handleError = (aborted: boolean) => {
           const startTime = xhr._traceora_startTime;
           if (startTime == null || !xhr._traceora_trace) return;
           const duration = performance.now() - startTime;
@@ -401,6 +426,7 @@ export function setupNetworkInstrumentation(
             metadata: {
               url: safeUrl(xhr._traceora_url ?? ""),
               method: xhr._traceora_method,
+              ...(aborted ? { aborted: true } : {}),
               error: "Network Error",
             },
           });
@@ -420,10 +446,10 @@ export function setupNetworkInstrumentation(
           )
             return;
           detach();
-          if (!active) return;
+          if (!active || generation !== emitter.revision.generation) return;
           if (event.type === "load" || event.type === "readystatechange")
             handleLoad();
-          else handleError();
+          else handleError(event.type === "abort");
         };
         pending.set(xhr, detach);
         for (const type of types) xhr.addEventListener(type, finish, true);

@@ -71,3 +71,33 @@ it("reports action results and preserves throws", async () => {
   ).rejects.toThrow("failed");
   expect(onTrace.mock.calls[1][0].at(-1).metadata.status).toBe("error");
 });
+
+it("isolates siblings sharing one trace and preserves explicit child parents", async () => {
+  let resume!: () => void;
+  const pause = new Promise<void>((resolve) => {
+    resume = resolve;
+  });
+  const handler = withTraceora(
+    async (req: Request) => {
+      if (req.headers.get("x-traceora-requestid") === "a") await pause;
+      emitTraceEvent({ type: "DATABASE_QUERY" });
+      emitTraceEvent({ type: "STATE_CHANGE", parentId: "nested" });
+      return new Response();
+    },
+    { enabled: true },
+  );
+  async function send(id: string) {
+    const req = request("same");
+    req.headers.set("x-traceora-requestid", id);
+    const res = await handler(req);
+    expect(res.headers.get("x-traceora-requestid")).toBe(id);
+    expect(JSON.parse(res.headers.get("x-traceora-events")!)).toMatchObject([
+      { parentId: id },
+      { parentId: "nested" },
+    ]);
+  }
+  const first = send("a");
+  await send("b");
+  resume();
+  await first;
+});
