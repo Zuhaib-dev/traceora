@@ -1,0 +1,13 @@
+# Core changes after 0.5.2
+
+These notes describe local v1 development. See the [snapshot reader](structured-tracing.md) for the structured data model.
+
+## Privacy boundaries
+
+Live inspection retains sanitized labels and developer-supplied metadata. The browser can explicitly capture headers or request bodies. History keeps bounded summaries and simple labels, omitting URLs, stack data, snapshots and payloads. Clear history when switching projects and use a distinct storage key per application. Never put customer data into labels or IDs.
+
+Use `projectTraceEvent` at a destination boundary. New diagnostic exports, including Playwright reports, and OpenTelemetry spans use structural metadata such as timings, method and status. Most labels and all arbitrary metadata, including request bodies, state, database arguments and stack frames, are omitted. The collector and MCP projections are policies only. No collector or MCP server runs. IDs are preserved for correlation and must be opaque.
+
+Opening an old format 1 report keeps sanitized details for local review. Re-exporting through the report creator applies the new restrictions. Review any manual edits before sharing. The development HTTP response header still carries sanitized source labels and server errors to the browser. Use it only with trusted development clients. String masking cannot recognize every secret.
+
+Redux records the action type without its payload. Generic store subscriptions omit state values by default. Provide a narrow selector to inspect values locally. The older nonempty redactPaths option retains legacy snapshot behavior for compatibility.

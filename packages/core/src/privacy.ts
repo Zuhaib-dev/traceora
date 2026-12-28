@@ -1,0 +1,98 @@
+import { sanitizeTraceData, type TraceEvent } from "./types";
+
+export type TraceDestination =
+  "live" | "history" | "report" | "collector" | "mcp" | "header" | "otel";
+
+const methods = new Set([
+  "GET",
+  "HEAD",
+  "POST",
+  "PUT",
+  "PATCH",
+  "DELETE",
+  "OPTIONS",
+]);
+const statuses = new Set(["error", "success", "cancelled"]);
+const numeric = new Set([
+  "durationMs",
+  "sizeBytes",
+  "renderCount",
+  "status",
+  "value",
+]);
+const flags = new Set(["server", "mocked", "ok", "aborted", "hasQuery"]);
+
+// History keeps useful local labels but never raw URLs, payloads or stacks.
+// Shared outputs use structural data only. Never spread untrusted input fields.
+export function projectTraceEvent(
+  event: TraceEvent,
+  destination: TraceDestination,
+  redactKeys: string[] = [],
+): TraceEvent {
+  const { id, type, timestamp, traceId, parentId, duration } = event;
+  const out: TraceEvent = { id, type, timestamp };
+  if (traceId !== undefined) out.traceId = traceId;
+  if (parentId !== undefined) out.parentId = parentId;
+  if (duration !== undefined) out.duration = duration;
+  const local =
+    destination === "live" ||
+    destination === "header" ||
+    destination === "history";
+  if (local && event.source !== undefined) {
+    const label = sanitizeTraceData(event.source.slice(0, 256)) as string;
+    out.source =
+      destination === "history" && /[/\\@?#]|\[REDACTED\]/.test(label)
+        ? type
+        : label;
+  }
+  if (
+    event.source &&
+    [
+      "fetch",
+      "window.fetch",
+      "XMLHttpRequest",
+      "HistoryAPI",
+      "React tree",
+    ].includes(event.source)
+  )
+    out.source = event.source;
+  if (!event.metadata) return out;
+  const safe = sanitizeTraceData(event.metadata, 0, redactKeys);
+  if (!safe || typeof safe !== "object" || Array.isArray(safe)) return out;
+  const metadata: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(safe)) {
+    if (destination === "live") {
+      metadata[k] = v;
+      continue;
+    }
+    if (
+      (k !== "value" || type === "WEB_VITALS") &&
+      numeric.has(k) &&
+      typeof v === "number" &&
+      Number.isFinite(v)
+    )
+      metadata[k] = v;
+    if (flags.has(k) && typeof v === "boolean") metadata[k] = v;
+    if (k === "method" && typeof v === "string" && methods.has(v))
+      metadata[k] = v;
+    if (k === "status" && typeof v === "string" && statuses.has(v))
+      metadata[k] = v;
+    if (
+      destination === "header" &&
+      ["error", "message", "model", "operation", "action"].includes(k) &&
+      typeof v === "string"
+    )
+      metadata[k] = v;
+    if (
+      destination === "report" &&
+      v === "[REDACTED]" &&
+      (redactKeys.some((key) => key.toLowerCase() === k.toLowerCase()) ||
+        /^(token|password|authorization|cookie|secret|email|phone|api[-_]?key)$/i.test(
+          k,
+        ))
+    )
+      metadata[k] = v;
+  }
+  out.metadata = metadata;
+  return out;
+}

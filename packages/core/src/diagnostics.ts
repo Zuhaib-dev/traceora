@@ -1,3 +1,4 @@
+import { projectTraceEvent } from "./privacy";
 import { isTraceEvent, sanitizeTraceData, TraceEvent } from "./types";
 
 export interface TraceoraDiagnosticReport {
@@ -21,22 +22,30 @@ export function createDiagnosticReport(
   events: TraceEvent[],
   options: DiagnosticReportOptions = {},
 ): TraceoraDiagnosticReport {
+  return buildReport(events, options, false);
+}
+
+function buildReport(
+  events: TraceEvent[],
+  options: DiagnosticReportOptions,
+  reading: boolean,
+): TraceoraDiagnosticReport {
   const limit = Number.isFinite(options.maxEvents)
     ? Math.max(1, Math.min(5000, Math.floor(options.maxEvents!)))
     : 1000;
   const safe: TraceEvent[] = [];
   let size = 256;
   for (let i = events.length - 1; i >= 0 && safe.length < limit; i--) {
-    const event = sanitizeTraceData(events[i]) as TraceEvent;
-    if (options.redactKeys?.length && event?.metadata) {
-      event.metadata = sanitizeTraceData(
-        event.metadata,
-        0,
-        options.redactKeys,
-      ) as TraceEvent["metadata"];
-    }
-    if (!isTraceEvent(event)) continue;
-    size += bytes(JSON.stringify(event)) + 1;
+    const raw = sanitizeTraceData(events[i]) as TraceEvent;
+    if (!isTraceEvent(raw)) continue;
+    const event = projectTraceEvent(
+      raw,
+      reading ? "live" : "report",
+      options.redactKeys,
+    );
+    // Bound input work as well as output, even when most data is suppressed.
+    size +=
+      Math.max(bytes(JSON.stringify(raw)), bytes(JSON.stringify(event))) + 1;
     if (size > MAX_REPORT_BYTES) break;
     safe.push(event);
   }
@@ -77,7 +86,7 @@ export function parseDiagnosticReport(
       throw new Error("Invalid or duplicate event in report");
     ids.add(event.id);
   }
-  const parsed = createDiagnosticReport(report.events, { maxEvents: 5000 });
+  const parsed = buildReport(report.events, { maxEvents: 5000 }, true);
   if (parsed.eventCount !== report.events.length)
     throw new Error("Report exceeds size limit");
   if (

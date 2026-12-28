@@ -21,3 +21,4 @@ export {
   type TraceSnapshotOptions,
 } from "./tracing/snapshot";
 export { readLegacyTraces } from "./tracing/legacy";
+export * from "./privacy";

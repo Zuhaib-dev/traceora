@@ -1,5 +1,5 @@
 import { AsyncLocalStorage } from "node:async_hooks";
-import { TraceEvent, sanitizeTraceData } from "@traceora/core";
+import { TraceEvent, projectTraceEvent } from "@traceora/core";
 
 export interface TraceoraServerOptions {
   enabled?: boolean;
@@ -45,16 +45,17 @@ export function emitTraceEvent(
   const context = getTraceoraContext();
   if (!context) return; // No active request context
 
-  context.events.push({
-    ...event,
-    source: event.source?.slice(0, 256),
-    metadata: event.metadata
-      ? (sanitizeTraceData(event.metadata) as Record<string, unknown>)
-      : undefined,
-    id: crypto.randomUUID(),
-    traceId: context.traceId,
-    timestamp: Date.now(),
-  });
+  context.events.push(
+    projectTraceEvent(
+      {
+        ...event,
+        id: crypto.randomUUID(),
+        traceId: context.traceId,
+        timestamp: Date.now(),
+      },
+      "live",
+    ),
+  );
   if (context.events.length > 100) context.events.shift();
 }
 
@@ -63,7 +64,7 @@ export function serializeTraceEvents(events: TraceEvent[], maxBytes = 6000) {
   const included: string[] = [];
   let size = 2;
   for (const event of events.slice(-100).reverse()) {
-    const json = JSON.stringify(sanitizeTraceData(event)).replace(
+    const json = JSON.stringify(projectTraceEvent(event, "header")).replace(
       /[^\x20-\x7e]/g,
       (char) => "\\u" + char.charCodeAt(0).toString(16).padStart(4, "0"),
     );

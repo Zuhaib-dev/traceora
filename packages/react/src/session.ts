@@ -1,5 +1,5 @@
 import {
-  createDiagnosticReport,
+  projectTraceEvent,
   parseDiagnosticReport,
   EventEmitter,
   EventStore,
@@ -29,44 +29,8 @@ export function writeSession(key: string, value?: string) {
   }
 }
 
-// Keep navigation history small and omit payloads and developer-supplied state by default.
-const navigationFields = new Set([
-  "url",
-  "method",
-  "status",
-  "ok",
-  "durationMs",
-  "phase",
-  "sizeBytes",
-  "server",
-  "mocked",
-  "issue",
-  "navigationType",
-  "operation",
-  "model",
-]);
-function summary(event: TraceEvent): TraceEvent {
-  const { id, type, source, traceId, parentId, timestamp, duration, metadata } =
-    event;
-  return {
-    id,
-    type,
-    source,
-    traceId,
-    parentId,
-    timestamp,
-    duration,
-    metadata: Object.fromEntries(
-      Object.entries(metadata ?? {}).filter(
-        ([key, value]) =>
-          (navigationFields.has(key) ||
-            (type === "ROUTE_CHANGE" && (key === "from" || key === "to")) ||
-            (type === "WEB_VITALS" &&
-              ["name", "value", "rating"].includes(key))) &&
-          ["number", "boolean", "string"].includes(typeof value),
-      ),
-    ),
-  };
+function summary(event: TraceEvent) {
+  return projectTraceEvent(event, "history");
 }
 
 export function createSession(
@@ -99,7 +63,13 @@ export function createSession(
     if (!enabled || !remember) return;
     const recent = emitter.getAll().slice(-200).map(summary);
     if (!recent.length) return writeSession(history);
-    const data = JSON.stringify(createDiagnosticReport(recent));
+    const data = JSON.stringify({
+      format: "traceora-report",
+      version: 1,
+      createdAt: new Date().toISOString(),
+      eventCount: recent.length,
+      events: recent,
+    });
     if (!writeSession(history, data)) writeSession(history);
   };
   return {

@@ -69,7 +69,12 @@ export function sanitizeTraceData(
       return item
         .slice(0, 2048)
         .replace(/(https?:\/\/)[^/\s@]+@/gi, "$1")
+        .replace(/\b[\w.+-]+@[\w.-]+\.[a-z]{2,}/gi, "[REDACTED]")
         .replace(/((?:https?:\/\/|\/)[^\s?#]*)[?#][^\s]*/gi, "$1")
+        .replace(
+          /(\/(?:tokens?|password|reset|secrets?|sessions?|invite|api[-_]?key)\/)[^/?#\s]+/gi,
+          "$1[REDACTED]",
+        )
         .replace(/\b(Bearer|Basic)\s+[^\s"'\x60]+/gi, "$1 [REDACTED]")
         .replace(
           /(["']?(?:authorization|cookie|token|secret|password|credential|api[-_]?key|email|phone|ssn|sessionid)["']?\s*[:=]\s*)("[^"]*"|'[^']*'|[^\s,;]+)/gi,

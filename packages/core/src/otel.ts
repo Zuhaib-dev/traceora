@@ -1,3 +1,4 @@
+import { projectTraceEvent } from "./privacy";
 import { sanitizeTraceData, TraceEvent } from "./types";
 import { EventEmitter } from "./EventEmitter";
 
@@ -67,7 +68,8 @@ function attribute(
 export function toOpenTelemetrySpans(
   events: TraceEvent[],
 ): OpenTelemetrySpanData[] {
-  return events.map((event) => {
+  return events.map((raw) => {
+    const event = projectTraceEvent(raw, "otel");
     const traceId = hexHash(event.traceId ?? event.id, 32);
     const spanId = hexHash(event.id, 16);
     const duration = Math.max(

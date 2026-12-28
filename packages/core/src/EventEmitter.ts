@@ -1,6 +1,6 @@
 import { TraceEvent } from "./types";
 import { EventStore } from "./EventStore";
-import { sanitizeTraceData } from "./types";
+import { projectTraceEvent } from "./privacy";
 
 export type TraceHandle = Pick<
   ReturnType<EventEmitter["startTrace"]>,
@@ -67,14 +67,7 @@ export class EventEmitter {
   }
 
   record(event: TraceEvent) {
-    const fullEvent: TraceEvent = {
-      ...event,
-      source: sanitizeTraceData(event.source?.slice(0, 256)) as
-        string | undefined,
-      metadata: event.metadata
-        ? (sanitizeTraceData(event.metadata) as Record<string, unknown>)
-        : undefined,
-    };
+    const fullEvent = projectTraceEvent(event, "live");
     if (!this.enabled) return fullEvent;
     this.store.add(fullEvent);
 

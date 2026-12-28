@@ -39,7 +39,6 @@ export const traceoraRedux =
       source: "Redux",
       metadata: {
         action: action?.type || "UNKNOWN_ACTION",
-        payload: sanitizeTraceData(action?.payload),
       },
     });
     return result;
@@ -84,9 +83,14 @@ export function instrumentStore<State>(
   emitter: EventEmitter,
   options: StoreTraceOptions<State> = {},
 ) {
-  const select = options.select ?? ((state: State) => state);
+  // Legacy redacted snapshots explicitly opted into a projection.
+  const select =
+    options.select ??
+    (options.redactPaths?.length ? (state: State) => state : undefined);
   const project = (state: State) =>
-    redactPaths(sanitizeTraceData(select(state)), options.redactPaths ?? []);
+    select
+      ? redactPaths(sanitizeTraceData(select(state)), options.redactPaths ?? [])
+      : undefined;
   let previous = project(store.getState());
   let stopped = false;
   const unsubscribe = store.subscribe(() => {
@@ -95,7 +99,9 @@ export function instrumentStore<State>(
     emitter.emit({
       type: "STATE_CHANGE",
       source: options.name ?? "Store",
-      metadata: { prevState: previous, nextState: next },
+      metadata: select
+        ? { prevState: previous, nextState: next }
+        : { action: "stateChanged" },
     });
     previous = next;
   });
