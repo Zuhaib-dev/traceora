@@ -1,3 +1,13 @@
+import { VirtualRows } from "./VirtualRows";
+import { ResizeHandle } from "./ResizeHandle";
+import {
+  advance,
+  bounds,
+  preferences,
+  defaults,
+  type Preferences,
+  type Snapshot,
+} from "./workspace";
 import { ConnectionBar } from "./ConnectionBar";
 import React, { useState, useEffect, useMemo, useRef } from "react";
 import { createPortal } from "react-dom";
@@ -17,6 +27,7 @@ import {
   Pause,
   Play,
   Search,
+  Settings2,
   Trash2,
   X,
   Zap,
@@ -31,7 +42,7 @@ import {
   requestMocks,
 } from "@traceora/core";
 import { Session, readSession, writeSession } from "./session";
-import { Filter, filters, timeline, time } from "./timeline";
+import { Filter, filters, timeline, time, searchGroups } from "./timeline";
 import { Inspector } from "./Inspector";
 import { styles } from "./styles";
 
@@ -44,7 +55,7 @@ const icons = {
   Perf: Zap,
 };
 type Point = { x: number; y: number };
-type Layout = {
+type Layout = Preferences & {
   open: boolean;
   expanded: boolean;
   filter: Filter;
@@ -52,13 +63,19 @@ type Layout = {
   launcher?: Point;
 };
 function restore(key: string): Layout {
-  const defaults: Layout = { open: false, expanded: false, filter: "All" };
+  const fallback: Layout = {
+    ...defaults,
+    open: false,
+    expanded: false,
+    filter: "All",
+  };
   try {
     const raw = JSON.parse(readSession(key) ?? "null");
     const point = (v?: Point) =>
       v && Number.isFinite(v.x) && Number.isFinite(v.y) ? v : undefined;
     if (raw)
       return {
+        ...preferences(raw),
         open: raw.open === true,
         expanded: raw.expanded === true,
         filter: filters.find((f) => f === raw.filter) ?? "All",
@@ -68,7 +85,7 @@ function restore(key: string): Layout {
   } catch {
     /* Ignore stale settings. */
   }
-  return defaults;
+  return fallback;
 }
 
 type PanelProps = { session: Session; insights?: Session["insights"] };
@@ -100,27 +117,61 @@ function Panel({ session, insights = session.insights }: PanelProps) {
   const [remember, setRemember] = useState(session.remember);
   useEffect(() => {
     setRemember(session.remember);
-    setLive([]);
+    setLive({ events: [] });
     setReport(undefined);
     setPaused(false);
     setDraft(undefined);
   }, [session]);
   const [query, setQuery] = useState("");
-  const [live, setLive] = useState<TraceEvent[]>([]);
+  const [live, setLive] = useState<Snapshot>({ events: [] });
   const [paused, setPaused] = useState(false);
   const [report, setReport] = useState<TraceEvent[]>();
   const [draft, setDraft] = useState<string>();
   const [message, notify] = useState("");
   const [selection, select] = useState<string>();
   const [inspect, setInspect] = useState(false);
-  const [limit, setLimit] = useState(100);
+  const [settings, setSettings] = useState(false);
+  const [stopped, setStopped] = useState(false);
+  const shell = useRef<HTMLDivElement>(null);
+  const list = useRef<HTMLDivElement>(null);
+  const search = useRef<HTMLInputElement>(null);
+  const settingsButton = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!stopped) return;
+    const before = emitter.enabled;
+    emitter.enabled = false;
+    return () => {
+      emitter.enabled = before;
+    };
+  }, [emitter, stopped]);
+  useEffect(() => {
+    setStopped(false);
+  }, [session]);
+  useEffect(() => {
+    if (!settings) return;
+    const dismiss = (e: PointerEvent) => {
+      if (
+        !e
+          .composedPath()
+          .some(
+            (el) =>
+              el === settingsButton.current ||
+              (el instanceof Element && el.matches(".settings")),
+          )
+      )
+        setSettings(false);
+    };
+    document.addEventListener("pointerdown", dismiss, true);
+    return () => document.removeEventListener("pointerdown", dismiss, true);
+  }, [settings]);
+
   const [screen, setScreen] = useState({
     width: innerWidth,
     height: innerHeight,
   });
   const upload = useRef<HTMLInputElement>(null);
   const drag = useRef<{ start: Point; origin: Point; moved: boolean }>();
-  const events = report ?? live;
+  const events = report ?? live.events;
   const patch = (change: Partial<Layout>) =>
     setLayout((prev) => ({ ...prev, ...change }));
   useEffect(() => {
@@ -140,11 +191,11 @@ function Panel({ session, insights = session.insights }: PanelProps) {
     if (!open || paused || report) return;
     let frame = 0;
     const refresh = () => {
-      setLive(emitter.getAll());
+      setLive((old) => advance(emitter, old));
       frame = 0;
     };
     refresh();
-    const stop = emitter.subscribe(() => {
+    const stop = emitter.subscribeChanges(() => {
       if (!frame) frame = requestAnimationFrame(refresh);
     });
     return () => {
@@ -160,22 +211,21 @@ function Panel({ session, insights = session.insights }: PanelProps) {
         ? analyzeInsights(events, insights, {
             projectId: "local",
             sessionId: report ? "report" : "live",
-            generation: report ? 0 : emitter.revision.generation,
+            generation: report ? 0 : (live.cursor?.generation ?? 0),
           }).filter((f) => !muted.includes(f.ruleId))
         : [],
-    [events, filter, insights, muted, report, emitter],
+    [events, filter, insights, muted, report, live.cursor],
   );
   const groups = useMemo(
     () => timeline(events, new Set(findings.flatMap((f) => f.evidenceIds))),
     [events, findings],
   );
   const term = query.trim().toLowerCase();
+  const match = searchGroups(term);
   const matchingEvidence = new Set(
     !term || !findings.length
       ? []
-      : groups
-          .filter((g) => g.search.includes(term))
-          .flatMap((g) => g.items.map((e) => e.id)),
+      : groups.filter((g) => match(g)).flatMap((g) => g.items.map((e) => e.id)),
   );
   const visibleFindings = findings.filter(
     (f) =>
@@ -188,35 +238,57 @@ function Panel({ session, insights = session.insights }: PanelProps) {
   const matches = groups.filter(
     (g) =>
       (filter === "All" || g.categories.has(filter)) &&
-      (g.search.includes(term) || g.items.some((e) => visibleIds.has(e.id))),
+      (match(g) || g.items.some((e) => visibleIds.has(e.id))),
   );
   const current =
     matches.find((g) => g.items.some((e) => e.id === selection)) ?? matches[0];
-  const position = open ? layout.panel : layout.launcher;
   const big = open && expanded;
-  const width = open
-    ? Math.min(screen.width - 16, big ? screen.width - 16 : 810)
-    : 46;
-  const height = open
-    ? Math.min(screen.height - 16, big ? screen.height - 16 : 524)
-    : 46;
-  const x = Math.max(
-    8,
-    Math.min(
-      position?.x ?? screen.width - width - 18,
-      screen.width - width - 8,
-    ),
-  );
-  const y = Math.max(
-    8,
-    Math.min(
-      position?.y ?? screen.height - height - 18,
-      screen.height - height - 8,
-    ),
-  );
+  const floating = layout.dock === "float";
+  const bottom = layout.dock === "bottom";
+  const { width, height, x, y } = open
+    ? bounds(layout, screen)
+    : bounds(
+        {
+          ...defaults,
+          width: 46,
+          height: 46,
+          panel: layout.launcher,
+          expanded: false,
+        },
+        screen,
+      );
+  const splitMin = Math.max(30, Math.ceil(22000 / width));
+  const splitMax = Math.min(65, 100 - Math.ceil(29000 / width));
+  const split = Math.min(splitMax, Math.max(splitMin, layout.split));
+  React.useLayoutEffect(() => {
+    if (list.current) list.current.scrollTop = 0;
+  }, [filter, query, report]);
+  function back() {
+    setInspect(false);
+    requestAnimationFrame(() => {
+      const el = list.current;
+      if (!el) return;
+      const index = matches.findIndex((g) => g === current);
+      const rows = el.querySelector<HTMLElement>(".virtual");
+      if (rows && index >= 0 && !el.querySelector(".row[aria-pressed=true]"))
+        el.scrollTop = rows.offsetTop + index * 58;
+      requestAnimationFrame(() =>
+        el
+          .querySelector<HTMLButtonElement>(".row[aria-pressed=true]")
+          ?.focus({ preventScroll: true }),
+      );
+    });
+  }
+  function close() {
+    setSettings(false);
+    patch({ open: false });
+    requestAnimationFrame(() =>
+      shell.current?.querySelector<HTMLButtonElement>(".launcher")?.focus(),
+    );
+  }
   const pointer = {
     onPointerDown: (event: React.PointerEvent) => {
-      if (big || event.button !== 0) return;
+      if (big || (open && !floating) || event.button !== 0) return;
       drag.current = {
         start: { x: event.clientX, y: event.clientY },
         origin: { x, y },
@@ -243,7 +315,7 @@ function Panel({ session, insights = session.insights }: PanelProps) {
     setQuery("");
     select(undefined);
     setInspect(false);
-    setLimit(100);
+    setFindingLimit(10);
     patch({ filter: "All" });
   }
   function review() {
@@ -284,18 +356,53 @@ function Panel({ session, insights = session.insights }: PanelProps) {
   }
   function go(id: string) {
     select(id);
+    if (!inspect && width < 620)
+      requestAnimationFrame(() =>
+        shell.current?.querySelector<HTMLButtonElement>(".back")?.focus(),
+      );
     setInspect(true);
   }
   return (
     <div
+      ref={shell}
       className="shell"
+      data-theme={layout.theme}
+      data-dock={layout.dock}
+      data-fixed={big || !floating}
       style={{ left: big ? 8 : x, top: big ? 8 : y, width, height }}
       onKeyDown={(e) => {
         e.stopPropagation();
+        if (!open) return;
         if (e.key === "Escape") {
+          e.preventDefault();
           if (draft !== undefined) setDraft(undefined);
-          else if (inspect && width < 620) setInspect(false);
-          else patch({ open: false });
+          else if (settings) {
+            setSettings(false);
+            settingsButton.current?.focus();
+          } else if (inspect && width < 620) back();
+          else if (e.target === search.current && query) setQuery("");
+          else close();
+        } else if (draft === undefined && !settings) {
+          if (
+            e.target === search.current &&
+            (e.key === "ArrowDown" || e.key === "Enter")
+          ) {
+            e.preventDefault();
+            if (inspect && width < 620) {
+              back();
+              return;
+            }
+            list.current
+              ?.querySelector<HTMLButtonElement>('.row[tabindex="0"]')
+              ?.focus();
+          } else if (
+            (e.key === "/" &&
+              !(e.target as Element).matches("input,textarea,select")) ||
+            ((e.ctrlKey || e.metaKey) && e.key === "k")
+          ) {
+            e.preventDefault();
+            search.current?.select();
+          }
         }
       }}
       onClick={(e) => e.stopPropagation()}
@@ -307,21 +414,38 @@ function Panel({ session, insights = session.insights }: PanelProps) {
           aria-label="Open Traceora DevTools"
           {...pointer}
           onClick={(e) => {
-            if (!drag.current?.moved || e.detail === 0) patch({ open: true });
+            if (!drag.current?.moved || e.detail === 0) {
+              patch({ open: true });
+              requestAnimationFrame(() =>
+                shell.current
+                  ?.querySelector<HTMLElement>(".panel")
+                  ?.focus({ preventScroll: true }),
+              );
+            }
           }}
         >
           <Activity />
         </button>
       ) : (
-        <section className="panel" aria-label="Traceora DevTools">
+        <section tabIndex={-1} className="panel" aria-label="Traceora DevTools">
           <header className="line">
             <div className="brand" {...pointer}>
               <GripVertical />
               <Activity />
               <b>Traceora</b>
             </div>
-            <span className="status" data-idle={!!report || paused}>
-              {report ? "Report" : paused ? "Paused" : "Live"}
+            <span
+              className="status"
+              data-idle={!!report || paused || stopped}
+              title={paused ? "Display paused. Capture continues." : undefined}
+            >
+              {report
+                ? "Report"
+                : stopped
+                  ? "Stopped"
+                  : paused
+                    ? "Paused"
+                    : "Live"}
             </span>
             <div className="grow" />
             {report ? (
@@ -337,6 +461,7 @@ function Panel({ session, insights = session.insights }: PanelProps) {
               <>
                 <button
                   title={paused ? "Resume timeline" : "Pause timeline"}
+                  disabled={stopped}
                   onClick={() => setPaused(!paused)}
                 >
                   {paused ? <Play /> : <Pause />}
@@ -345,7 +470,7 @@ function Panel({ session, insights = session.insights }: PanelProps) {
                   title="Clear history"
                   onClick={() => {
                     emitter.clear();
-                    setLive([]);
+                    setLive({ events: [] });
                     setQuery("");
                     select(undefined);
                     setInspect(false);
@@ -377,16 +502,102 @@ function Panel({ session, insights = session.insights }: PanelProps) {
               <ArrowDownToLine />
             </button>
             <button
+              ref={settingsButton}
+              title="Panel settings"
+              aria-expanded={settings}
+              onClick={() => setSettings(!settings)}
+            >
+              <Settings2 />
+            </button>
+            {settings && (
+              <section
+                className="settings"
+                aria-label="Panel settings"
+                onBlur={(e) => {
+                  if (
+                    e.relatedTarget &&
+                    !e.currentTarget.contains(e.relatedTarget as Node) &&
+                    e.relatedTarget !== settingsButton.current
+                  )
+                    setSettings(false);
+                }}
+              >
+                <strong>Workspace</strong>
+                <label>
+                  Dock position
+                  <select
+                    value={layout.dock}
+                    onChange={(e) =>
+                      patch({
+                        dock: e.target.value as Preferences["dock"],
+                        expanded: false,
+                      })
+                    }
+                  >
+                    <option value="float">Floating</option>
+                    <option value="left">Left</option>
+                    <option value="right">Right</option>
+                    <option value="bottom">Bottom</option>
+                  </select>
+                </label>
+                <label>
+                  Color theme
+                  <select
+                    value={layout.theme}
+                    onChange={(e) =>
+                      patch({ theme: e.target.value as Preferences["theme"] })
+                    }
+                  >
+                    <option value="dark">Dark</option>
+                    <option value="light">Light</option>
+                    <option value="system">System</option>
+                  </select>
+                </label>
+                <button
+                  onClick={() =>
+                    patch({
+                      ...defaults,
+                      theme: layout.theme,
+                      panel: undefined,
+                      expanded: false,
+                    })
+                  }
+                >
+                  Reset layout
+                </button>
+                {!report && (
+                  <>
+                    <button
+                      onClick={() => {
+                        setPaused(false);
+                        setStopped(!stopped);
+                      }}
+                    >
+                      {stopped ? "Start capture" : "Stop capture"}
+                    </button>
+                    <small>
+                      Pause freezes the view. Stopping capture skips new events
+                      and bypasses network mocks.
+                    </small>
+                  </>
+                )}
+                <small>
+                  Press / to search. Try <code>method:POST status:4xx</code> or
+                  filter by type, trace or id.
+                </small>
+                <small>
+                  Use ↑ ↓ to move, Enter to inspect and Esc to return.
+                </small>
+              </section>
+            )}
+            <button
               className="expand"
               title={expanded ? "Restore panel" : "Expand panel"}
               onClick={() => patch({ expanded: !expanded })}
             >
               {expanded ? <Minimize2 /> : <Maximize2 />}
             </button>
-            <button
-              title="Close Traceora"
-              onClick={() => patch({ open: false })}
-            >
+            <button title="Close Traceora" onClick={close}>
               <X />
             </button>
           </header>
@@ -402,7 +613,6 @@ function Panel({ session, insights = session.insights }: PanelProps) {
                   onClick={() => {
                     patch({ filter: f });
                     setInspect(false);
-                    setLimit(100);
                     setFindingLimit(10);
                   }}
                 >
@@ -413,21 +623,25 @@ function Panel({ session, insights = session.insights }: PanelProps) {
             <label className="search">
               <Search />
               <input
+                ref={search}
                 type="search"
                 aria-label="Search events"
-                placeholder="Search events"
+                placeholder="Search events or status:4xx"
                 value={query}
                 onChange={(e) => {
                   setFindingLimit(10);
                   setQuery(e.target.value);
                   setInspect(false);
-                  setLimit(100);
                 }}
               />
             </label>
           </div>
-          <div className="body" data-detail={inspect && !!current}>
-            <div className="list">
+          <div
+            className="body"
+            style={{ "--split": split + "%" } as React.CSSProperties}
+            data-detail={inspect && !!current}
+          >
+            <div ref={list} className="list">
               {filter === "Perf" && (
                 <div className="insight-count">
                   {visibleFindings.length}{" "}
@@ -503,42 +717,48 @@ function Panel({ session, insights = session.insights }: PanelProps) {
                   Show more findings
                 </button>
               )}
-              {matches.slice(0, limit).map((g) => {
-                const Icon =
-                  g.main.type === "DATABASE_QUERY" ? Database : icons[g.kind];
-                return (
-                  <button
-                    key={g.id}
-                    className="row"
-                    data-kind={g.kind}
-                    aria-pressed={current === g}
-                    onClick={() => go(g.main.id)}
-                    title={g.title}
-                  >
-                    <Icon />
-                    <span>
-                      <strong>{g.title}</strong>
-                      <small>
-                        {g.items.length > 1
-                          ? g.items.length + " events"
-                          : g.root.type.replaceAll("_", " ").toLowerCase()}{" "}
-                        {g.status ? " / HTTP " + g.status : ""}
-                      </small>
-                    </span>
-                    <span>
-                      <code>{g.elapsed ? time(g.elapsed) : ""}</code>
-                      <small>
-                        {new Date(g.stamp).toLocaleTimeString("en-GB")}
-                      </small>
-                    </span>
-                  </button>
-                );
-              })}
-              {matches.length > limit && (
-                <button className="more" onClick={() => setLimit(limit + 100)}>
-                  Show more
-                </button>
-              )}
+              <VirtualRows
+                items={matches}
+                active={current}
+                height={58}
+                name="Event groups"
+              >
+                {(g) => {
+                  const Icon =
+                    g.main.type === "DATABASE_QUERY" ? Database : icons[g.kind];
+                  return (
+                    <button
+                      key={g.id}
+                      className="row"
+                      data-kind={g.kind}
+                      aria-pressed={current === g}
+                      onClick={() => go(g.main.id)}
+                      title={g.title}
+                    >
+                      <Icon />
+                      <span>
+                        <strong>{g.title}</strong>
+                        <small>
+                          {g.items.length > 1
+                            ? g.items.length + " events"
+                            : g.root.type
+                                .replaceAll("_", " ")
+                                .toLowerCase()}{" "}
+                          {g.status && (
+                            <span className="http">HTTP {g.status}</span>
+                          )}
+                        </small>
+                      </span>
+                      <span>
+                        <code>{g.elapsed ? time(g.elapsed) : ""}</code>
+                        <small>
+                          {new Date(g.stamp).toLocaleTimeString("en-GB")}
+                        </small>
+                      </span>
+                    </button>
+                  );
+                }}
+              </VirtualRows>
               {!current && (
                 <div className="empty">
                   <Search />
@@ -546,33 +766,51 @@ function Panel({ session, insights = session.insights }: PanelProps) {
                     ? "No findings or performance signals"
                     : events.length
                       ? "No matching events"
-                      : "Waiting for events"}
+                      : report
+                        ? "This report has no events"
+                        : stopped
+                          ? "Capture stopped"
+                          : paused
+                            ? "Display paused"
+                            : "Waiting for events"}
                   {!!events.length && (
                     <button onClick={reset}>Reset filters</button>
                   )}
                 </div>
               )}
             </div>
+            {width >= 620 && (
+              <ResizeHandle
+                label="Event list width"
+                axis="x"
+                percent
+                value={split}
+                min={splitMin}
+                max={splitMax}
+                change={(split) => patch({ split })}
+              />
+            )}
             {current ? (
               <Inspector
                 key={current.id}
                 group={current}
                 selected={selection}
                 select={go}
-                back={() => setInspect(false)}
+                back={back}
                 notify={notify}
-                offline={!!report}
+                offline={!!report || stopped}
               />
             ) : (
               <div className="empty">
                 <Activity />
-                No event selected
+                Select an event to see its details
               </div>
             )}
           </div>
           <footer className="line">
             <span>
-              {matches.length} groups · {events.length} events
+              {matches.length} {matches.length === 1 ? "group" : "groups"} ·{" "}
+              {events.length} {events.length === 1 ? "event" : "events"}
             </span>
             <div className="grow" />
             {!report && Object.keys(requestMocks()).length > 0 && (
@@ -601,6 +839,40 @@ function Panel({ session, insights = session.insights }: PanelProps) {
               </label>
             )}
           </footer>
+          {!big && !bottom && screen.width > 336 && (
+            <ResizeHandle
+              axis="x"
+              label="Panel width"
+              min={320}
+              max={screen.width - 16}
+              value={width}
+              direction={layout.dock === "left" ? 1 : -1}
+              change={(n) =>
+                patch(
+                  floating
+                    ? { width: n, panel: { x: x + width - n, y } }
+                    : { side: n },
+                )
+              }
+            />
+          )}
+          {!big && (floating || bottom) && screen.height > 296 && (
+            <ResizeHandle
+              axis="y"
+              label="Panel height"
+              min={280}
+              max={screen.height - 16}
+              value={height}
+              direction={-1}
+              change={(n) =>
+                patch(
+                  bottom
+                    ? { bottom: n }
+                    : { height: n, panel: { x, y: y + height - n } },
+                )
+              }
+            />
+          )}
           {draft !== undefined && (
             <section className="review" aria-label="Review report">
               <strong>Review report</strong>

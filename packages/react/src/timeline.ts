@@ -36,7 +36,7 @@ export function label(e: TraceEvent) {
     return String(m.message ?? m.reason ?? m.error ?? e.source ?? "Error");
   return e.source ?? e.type.replaceAll("_", " ");
 }
-export function category(e: TraceEvent) {
+export function category(e: TraceEvent): Filter {
   if (failed(e)) return "Errors";
   if (e.type.startsWith("COMPONENT")) return "React";
   if (e.type.startsWith("NETWORK")) return "Network";
@@ -92,6 +92,7 @@ export function timeline(
       .map((e) =>
         [
           label(e),
+          e.id,
           e.type,
           e.source,
           e.traceId,
@@ -128,3 +129,63 @@ export function timeline(
     .reverse();
 }
 export type Group = ReturnType<typeof timeline>[number];
+
+// Keep unqualified phrases intact. HTTP predicates must match one exchange.
+export function searchGroups(term: string) {
+  const fields = new Map<string, string>();
+  const phrase = term
+    .toLowerCase()
+    .replace(
+      /(?:^|\s)(id|trace|type|status|method):(\S+)/g,
+      (_, key, value) => {
+        fields.set(key, value);
+        return "";
+      },
+    )
+    .trim();
+  const status = fields.get("status");
+  const method = fields.get("method");
+  return (g: Group) => {
+    if (!g.search.includes(phrase)) return false;
+    if (
+      fields.has("trace") &&
+      !g.root.traceId?.toLowerCase().includes(fields.get("trace")!)
+    )
+      return false;
+    if (
+      fields.has("id") &&
+      !g.items.some((e) => e.id.toLowerCase() === fields.get("id"))
+    )
+      return false;
+    if (
+      fields.has("type") &&
+      !g.items.some((e) => e.type.toLowerCase() === fields.get("type"))
+    )
+      return false;
+    if (!method && !status) return true;
+    return g.items.some((e) => {
+      if (
+        e.type !== "NETWORK_RESPONSE" &&
+        (status || e.type !== "NETWORK_REQUEST")
+      )
+        return false;
+      const code = String(e.metadata?.status ?? "");
+      if (
+        status &&
+        !(
+          status === code ||
+          (/^[1-5]xx$/.test(status) &&
+            code.length === 3 &&
+            code[0] === status[0])
+        )
+      )
+        return false;
+      if (!method) return true;
+      const verb =
+        e.metadata?.method ??
+        g.items.find((r) => r.type === "NETWORK_REQUEST" && r.id === e.parentId)
+          ?.metadata?.method;
+      return String(verb ?? "").toLowerCase() === method;
+    });
+  };
+}

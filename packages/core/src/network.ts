@@ -158,7 +158,7 @@ export function setupNetworkInstrumentation(
   const previousPolicy = emitter.canPropagate;
   emitter.canPropagate = allowed;
   window.fetch = async function (...args) {
-    if (!active) return originalFetch.apply(this, args);
+    if (!active || !emitter.enabled) return originalFetch.apply(this, args);
     const [resource, config] = args;
 
     let url = "";
@@ -376,7 +376,7 @@ export function setupNetworkInstrumentation(
 
     XMLHttpRequest.prototype.send = function (...args: any[]) {
       const xhr = this as TraceoraXMLHttpRequest;
-      if (active && xhr._traceora_url) {
+      if (active && emitter.enabled && xhr._traceora_url) {
         const suppliedTraceId = xhr._traceora_headers?.["x-traceora-traceid"];
         const activeTrace = start(
           xhr._traceora_method || "GET",

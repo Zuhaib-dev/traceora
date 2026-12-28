@@ -1,3 +1,4 @@
+import { VirtualRows } from "./VirtualRows";
 import React, { useState } from "react";
 import {
   CodeXml,
@@ -261,7 +262,7 @@ export function Inspector({
   const span = Math.max(1, ...group.items.map((e) => e.timestamp - start));
   const details = JSON.stringify(event.metadata ?? {}, null, 2);
   return (
-    <section className="inspector" aria-label="Event details">
+    <section className="inspector" tabIndex={-1} aria-label="Event details">
       <div className="line heading">
         <button className="back" title="Back to events" onClick={back}>
           <ArrowLeft />
@@ -286,37 +287,45 @@ export function Inspector({
       {group.items.length > 1 && (
         <>
           <div className="caption">
-            Trace waterfall <span>{time(span)}</span>
+            Trace waterfall · {group.items.length} <span>{time(span)}</span>
           </div>
           <div className="waterfall">
-            {group.items.map((e) => {
-              const ms = duration(e);
-              const offset = e.timestamp - ms - start;
-              return (
-                <button
-                  key={e.id}
-                  title={label(e)}
-                  data-kind={category(e)}
-                  aria-pressed={event.id === e.id}
-                  onClick={() => select(e.id)}
-                >
-                  <span>
-                    {e.type === "NETWORK_RESPONSE"
-                      ? "HTTP " + String(e.metadata?.status)
-                      : label(e)}
-                  </span>
-                  <span className="track">
-                    <i
-                      style={{
-                        left: Math.min(97, (100 * offset) / span) + "%",
-                        width: Math.max(2, (100 * ms) / span) + "%",
-                      }}
-                    />
-                  </span>
-                  <small>{ms ? time(ms) : "+" + time(offset)}</small>
-                </button>
-              );
-            })}
+            <VirtualRows
+              name="Trace events"
+              revealActive
+              items={group.items}
+              active={event}
+              height={32}
+            >
+              {(e) => {
+                const ms = duration(e);
+                const offset = e.timestamp - ms - start;
+                return (
+                  <button
+                    key={e.id}
+                    title={label(e)}
+                    data-kind={category(e)}
+                    aria-pressed={event.id === e.id}
+                    onClick={() => select(e.id)}
+                  >
+                    <span>
+                      {e.type === "NETWORK_RESPONSE"
+                        ? "HTTP " + String(e.metadata?.status)
+                        : label(e)}
+                    </span>
+                    <span className="track">
+                      <i
+                        style={{
+                          left: Math.min(97, (100 * offset) / span) + "%",
+                          width: Math.max(2, (100 * ms) / span) + "%",
+                        }}
+                      />
+                    </span>
+                    <small>{ms ? time(ms) : "+" + time(offset)}</small>
+                  </button>
+                );
+              }}
+            </VirtualRows>
           </div>
         </>
       )}
@@ -327,7 +336,7 @@ export function Inspector({
           {String(event.timestamp % 1000).padStart(3, "0")}
         </span>
       </div>
-      {event.traceId && <div className="trace">{event.traceId}</div>}
+      {event.traceId && <div className="trace">Trace · {event.traceId}</div>}
       {!offline &&
         event.type === "NETWORK_REQUEST" &&
         event.source === "window.fetch" &&
