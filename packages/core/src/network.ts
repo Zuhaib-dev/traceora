@@ -62,15 +62,13 @@ export function setupNetworkInstrumentation(
     try {
       const incoming: unknown = JSON.parse(raw);
       if (!Array.isArray(incoming)) return;
-      const ids = new Set(emitter.getAll().map((e) => e.id));
       for (const event of incoming.slice(0, 100)) {
         if (
           !isTraceEvent(event) ||
           event.traceId !== traceId ||
-          ids.has(event.id)
+          emitter.getById(event.id)
         )
           continue;
-        ids.add(event.id);
         emitter.record({
           ...event,
           parentId: event.parentId ?? parentId,

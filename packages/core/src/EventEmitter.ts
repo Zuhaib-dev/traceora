@@ -1,5 +1,5 @@
 import { TraceEvent } from "./types";
-import { EventStore } from "./EventStore";
+import { EventStore, type EventCursor, type StoreChange } from "./EventStore";
 import { projectTraceEvent } from "./privacy";
 
 export type TraceHandle = Pick<
@@ -30,9 +30,26 @@ export class EventEmitter {
   canPropagate?: (url: string) => boolean;
 
   getInteractionId(traceId: string) {
-    return this.store
-      .getAll()
-      .find((e) => e.traceId === traceId && e.type === "USER_INTERACTION")?.id;
+    return this.store.getInteractionId(traceId);
+  }
+
+  getById(id: string) {
+    return this.store.getById(id);
+  }
+  getTrace(traceId: string) {
+    return this.store.getTrace(traceId);
+  }
+  readPage(cursor?: EventCursor, limit?: number) {
+    return this.store.readPage(cursor, limit);
+  }
+  get revision() {
+    return this.store.revision;
+  }
+  get dropped() {
+    return this.store.dropped;
+  }
+  subscribeChanges(listener: (change: StoreChange) => void) {
+    return this.store.subscribe(listener);
   }
 
   getAll() {

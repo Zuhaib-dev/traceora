@@ -61,7 +61,10 @@ export function createSession(
     clearTimeout(timer);
     timer = undefined;
     if (!enabled || !remember) return;
-    const recent = emitter.getAll().slice(-200).map(summary);
+    const { generation, offset } = emitter.revision;
+    const recent = emitter
+      .readPage({ generation, offset: Math.max(0, offset - 200) }, 200)
+      .events.map(summary);
     if (!recent.length) return writeSession(history);
     const data = JSON.stringify({
       format: "traceora-report",
@@ -87,8 +90,8 @@ export function createSession(
     },
     connect() {
       if (!remember) writeSession(history);
-      const stop = emitter.subscribe((event) => {
-        if (event.id === "__traceora_clear__") writeSession(history);
+      const stop = emitter.subscribeChanges((event) => {
+        if (event.type === "clear") writeSession(history);
         else if (remember && !timer) timer = setTimeout(save, 400);
       });
       window.addEventListener("pagehide", save);

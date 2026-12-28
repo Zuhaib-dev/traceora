@@ -11,3 +11,9 @@ Use `projectTraceEvent` at a destination boundary. New diagnostic exports, inclu
 Opening an old format 1 report keeps sanitized details for local review. Re-exporting through the report creator applies the new restrictions. Review any manual edits before sharing. The development HTTP response header still carries sanitized source labels and server errors to the browser. Use it only with trusted development clients. String masking cannot recognize every secret.
 
 Redux records the action type without its payload. Generic store subscriptions omit state values by default. Provide a narrow selector to inspect values locally. The older nonempty redactPaths option retains legacy snapshot behavior for compatibility.
+
+## Bounded storage
+
+EventStore keeps the most recent events in insertion order. Treat recorded events as immutable. getAll still returns a separate array. getById returns the latest retained match, getTrace returns retained rows in order, and getInteractionId returns the earliest retained interaction. Eviction removes stale indexes.
+
+Read incrementally with readPage and pass its next cursor back to the same store. missed counts overwritten rows since the cursor. reset indicates a clear, which invalidates older offsets and resets dropped. subscribeChanges receives add and clear notifications separately. Legacy emitter subscribers still receive the clear sentinel.
