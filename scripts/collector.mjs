@@ -6,7 +6,7 @@ const prompt = createInterface({
   output: process.stdout,
 });
 console.log(
-  "Traceora local collector · run pair, status, insights, revoke or quit",
+  "Traceora local collector · run pair, status, insights, mcp, revoke-mcp, revoke or quit",
 );
 function pair() {
   console.log("Single-use code (2 minutes)", collector.issueCode());
@@ -38,6 +38,25 @@ prompt.on("line", async (line) => {
       console.log(findings.length, "findings");
       break;
     }
+    case "mcp":
+      console.log(
+        "A cloud assistant may forward tool results and incur charges. Use a local client for offline use. Type grant-mcp to authorize read access for 30 minutes.",
+      );
+      break;
+    case "grant-mcp":
+      try {
+        console.log(
+          "Set TRACEORA_READER in your local MCP client environment only",
+          collector.issueReader(),
+        );
+      } catch (error) {
+        console.error(error.message);
+      }
+      break;
+    case "revoke-mcp":
+      collector.revokeReaders();
+      console.log("Reader grants revoked");
+      break;
     case "revoke":
       collector.revoke();
       console.log("Session revoked");

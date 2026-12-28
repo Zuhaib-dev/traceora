@@ -22,10 +22,16 @@ export function browserConnection(emitter: EventEmitter) {
   let heartbeat: ReturnType<typeof setInterval> | undefined;
   let stop: (() => void) | undefined;
   let revision = 0;
-  let snapshot = { state: "Offline" as State, dropped: 0, paired: false };
+  let readers = 0;
+  let snapshot = {
+    state: "Offline" as State,
+    dropped: 0,
+    paired: false,
+    readers,
+  };
   const observers = new Set<() => void>();
   function publish(state: State, dropped = snapshot.dropped) {
-    snapshot = { state, dropped, paired: !!grant };
+    snapshot = { state, dropped, paired: !!grant, readers };
     for (const observe of observers) {
       try {
         observe();
@@ -60,6 +66,7 @@ export function browserConnection(emitter: EventEmitter) {
     }
   }
   function release() {
+    readers = 0;
     revision++;
     queue?.dispose();
     queue = undefined;
@@ -79,6 +86,7 @@ export function browserConnection(emitter: EventEmitter) {
     const current = revision;
     function update(reply?: CollectorReply, loss = queue?.dropped ?? 0) {
       if (current !== revision) return;
+      if (reply?.status === "ok") readers = reply.readers ?? 0;
       if (reply?.status === "stale" || reply?.status === "denied") {
         release();
         publish("Disconnected", Math.max(loss, snapshot.dropped) + 1);

@@ -24,7 +24,8 @@ export const denied: CollectorReply = { version: 1, status: "denied" };
 export const retry: CollectorReply = { version: 1, status: "retry" };
 export interface LocalMessage {
   version: 1;
-  op: "pair" | "node" | "batch" | "clear" | "revoke" | "status" | "read";
+  op:
+    "pair" | "node" | "batch" | "clear" | "revoke" | "status" | "read" | "mcp";
   token?: string;
   session?: string;
   generation?: number;
@@ -105,6 +106,11 @@ export async function startCollector(
     throw Error("Invalid collector capacity");
   const projectId = secret();
   let reader = secret();
+  const grants = new Map<string, number>();
+  function expireReaders() {
+    for (const [token, deadline] of grants)
+      if (deadline <= Date.now()) grants.delete(token);
+  }
   let code = "",
     deadline = 0,
     session = "",
@@ -131,6 +137,7 @@ export async function startCollector(
   }
   function clear() {
     code = "";
+    grants.clear();
     rows.clear();
     writers.clear();
     generation++;
@@ -151,14 +158,19 @@ export async function startCollector(
   function handle(m: LocalMessage): Result {
     if (!m || m.version !== 1) return denied;
     purge();
+    expireReaders();
     const ok = (): Result => ({
       version: 1,
       status: "ok",
       session,
       generation,
       dropped,
+      ...(grants.size ? { readers: grants.size } : {}),
     });
-    if (m.op === "read" && m.token === reader)
+    if (
+      (m.op === "read" && m.token === reader) ||
+      (m.op === "mcp" && grants.has(m.token ?? ""))
+    )
       return { ...ok(), events: Array.from(rows.values(), (row) => row.event) };
     if (m.op === "pair") {
       if (!code || m.token !== code || Date.now() >= deadline) return denied;
@@ -282,6 +294,17 @@ export async function startCollector(
   expiry.unref();
   return {
     issueCode,
+    issueReader() {
+      expireReaders();
+      if (!session || grants.size >= 8)
+        throw Error("Pair a browser first or revoke existing readers");
+      const token = secret();
+      grants.set(token, Date.now() + 30 * 60_000);
+      return token;
+    },
+    revokeReaders() {
+      grants.clear();
+    },
     get reader() {
       return reader;
     },

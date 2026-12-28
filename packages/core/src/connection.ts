@@ -9,6 +9,7 @@ export interface CollectorReply {
   generation?: number;
   ack?: number;
   dropped?: number;
+  readers?: number;
   capabilities?: string[];
   token?: string;
 }

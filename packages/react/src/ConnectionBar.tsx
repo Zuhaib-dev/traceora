@@ -6,7 +6,7 @@ export function ConnectionBar({
 }: {
   connection: NonNullable<Session["connection"]>;
 }) {
-  const { state, dropped, paired } = useSyncExternalStore(
+  const { state, dropped, paired, readers } = useSyncExternalStore(
     connection.subscribe,
     connection.snapshot,
   );
@@ -16,6 +16,7 @@ export function ConnectionBar({
     <div className="connection">
       <span aria-live="polite" data-paired={paired}>
         Local · {state}
+        {readers > 0 && " · MCP grants " + readers}
         {dropped > 0 && " · " + dropped + " missed"}
       </span>
       {paired ? (

@@ -25,12 +25,16 @@
     "prepare": "husky",
     "sync:release": "node scripts/sync-release.mjs",
     "check:packages": "node --test compatibility/*.test.mjs && node scripts/check-packages.mjs",
+    "mcp": "node scripts/mcp.mjs",
+    "test:mcp": "node --test scripts/mcp.test.mjs",
     "collector": "node scripts/collector.mjs",
     "bench:core": "node compatibility/benchmark.mjs",
     "test:web": "tsc -p web-tests && playwright test --config playwright.web.config.ts",
     "test:e2e": "tsc -p e2e && playwright test"
   },
   "devDependencies": {
+    "@modelcontextprotocol/sdk": "1.30.1",
+    "@playwright/test": "1.63.0",
     "@types/node": "^20.0.0",
     "@typescript-eslint/eslint-plugin": "^7.0.0",
     "@typescript-eslint/parser": "^7.0.0",
@@ -42,7 +46,7 @@
     "tsup": "^8.0.2",
     "typescript": "^5.3.3",
     "vitest": "^1.3.1",
-    "@playwright/test": "1.63.0"
+    "zod": "3.25.76"
   },
   "license": "MIT",
   "keywords": [
