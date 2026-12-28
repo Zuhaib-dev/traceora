@@ -1,3 +1,4 @@
+import { actionRoot, automaticEnabled } from "./interactions";
 import { EventEmitter } from "./EventEmitter";
 
 export function setupRouterInstrumentation(emitter: EventEmitter) {
@@ -7,30 +8,42 @@ export function setupRouterInstrumentation(emitter: EventEmitter) {
   const originalReplaceState = history.replaceState;
 
   let active = true;
-  let currentPath = window.location.pathname;
-
-  const emitRouteChange = (newPath: string, type: string) => {
-    if (active && currentPath !== newPath) {
+  const automatic = automaticEnabled(emitter);
+  // Compare URLs locally so hash and query navigations count, without
+  // recording identifiers, query strings, history state or fragment text.
+  const locationKey = () =>
+    automatic ? window.location.href : window.location.pathname;
+  let currentPath = locationKey();
+  function emitRouteChange(type: string) {
+    const next = locationKey();
+    if (!active || currentPath === next) return;
+    const previous = currentPath;
+    currentPath = next;
+    if (automatic) {
+      const root = actionRoot(emitter);
+      const route = {
+        type: "ROUTE_CHANGE" as const,
+        source: "HistoryAPI",
+        metadata: { navigationType: type },
+      };
+      if (root)
+        emitter.emit({ ...route, traceId: root.traceId, parentId: root.id });
+      else emitter.startTrace("Navigate", { automatic: true }).emit(route);
+    } else {
       emitter.emit({
         type: "ROUTE_CHANGE",
         source: "HistoryAPI",
-        metadata: {
-          from: currentPath,
-          to: newPath,
-          navigationType: type,
-        },
+        metadata: { from: previous, to: next, navigationType: type },
       });
-      currentPath = newPath;
     }
-  };
+  }
 
   const wrappedPushState = function (
     this: History,
     ...args: Parameters<History["pushState"]>
   ) {
     const result = originalPushState.apply(this, args);
-    const newPath = window.location.pathname;
-    emitRouteChange(newPath, "push");
+    emitRouteChange("push");
     return result;
   };
   history.pushState = wrappedPushState;
@@ -40,17 +53,17 @@ export function setupRouterInstrumentation(emitter: EventEmitter) {
     ...args: Parameters<History["replaceState"]>
   ) {
     const result = originalReplaceState.apply(this, args);
-    const newPath = window.location.pathname;
-    emitRouteChange(newPath, "replace");
+    emitRouteChange("replace");
     return result;
   };
   history.replaceState = wrappedReplaceState;
 
   const onPopState = () => {
-    const newPath = window.location.pathname;
-    emitRouteChange(newPath, "popstate");
+    emitRouteChange("popstate");
   };
+  const onHashChange = () => emitRouteChange("hashchange");
   window.addEventListener("popstate", onPopState);
+  if (automatic) window.addEventListener("hashchange", onHashChange);
 
   return () => {
     active = false;
@@ -59,5 +72,6 @@ export function setupRouterInstrumentation(emitter: EventEmitter) {
     if (history.replaceState === wrappedReplaceState)
       history.replaceState = originalReplaceState;
     window.removeEventListener("popstate", onPopState);
+    if (automatic) window.removeEventListener("hashchange", onHashChange);
   };
 }

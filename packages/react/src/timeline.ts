@@ -27,7 +27,8 @@ export function label(e: TraceEvent) {
     return (
       String(m.method ?? "GET") + " " + m.url.replace(/^https?:\/\/[^/]+/, "")
     );
-  if (e.type === "ROUTE_CHANGE") return String(m.to ?? "Navigation");
+  if (e.type === "ROUTE_CHANGE")
+    return String(m.to ?? m.navigationType ?? "Navigation");
   if (e.type === "WEB_VITALS") return String(m.name) + " " + String(m.value);
   if (e.type === "PERFORMANCE_WARNING") return String(m.issue);
   if (e.type.includes("ERROR") || e.type === "CONSOLE_WARNING")
