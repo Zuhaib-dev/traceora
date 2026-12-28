@@ -51,6 +51,9 @@ jobs:
       - name: Test local MCP over stdio
         run: pnpm test:mcp
 
+      - name: Test onboarding and rollback
+        run: pnpm test:cli
+
       - name: Build React and Vite example
         run: pnpm --filter react-vite build
 

@@ -25,6 +25,8 @@
     "prepare": "husky",
     "sync:release": "node scripts/sync-release.mjs",
     "check:packages": "node --test compatibility/*.test.mjs && node scripts/check-packages.mjs",
+    "traceora": "node scripts/traceora.mjs",
+    "test:cli": "node --test scripts/traceora.test.mjs",
     "mcp": "node scripts/mcp.mjs",
     "test:mcp": "node --test scripts/mcp.test.mjs",
     "collector": "node scripts/collector.mjs",
