@@ -23,6 +23,7 @@ const numeric = new Set([
 const flags = new Set([
   "server",
   "mocked",
+  "offline",
   "ok",
   "aborted",
   "hasQuery",

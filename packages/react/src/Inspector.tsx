@@ -1,3 +1,4 @@
+import { Details, Comparison } from "./Details";
 import { VirtualRows } from "./VirtualRows";
 import React, { useState } from "react";
 import {
@@ -9,7 +10,7 @@ import {
   Check,
   ExternalLink,
 } from "lucide-react";
-import { requestMocks, TraceEvent } from "@traceora/core";
+import { isLiveRequest, requestMocks, TraceEvent } from "@traceora/core";
 import { readSession, writeSession } from "./session";
 import { category, duration, Group, label, time } from "./timeline";
 
@@ -32,6 +33,8 @@ function RequestActions({
   const [body, setBody] = useState(
     JSON.stringify(mock?.body ?? { error: "Simulated failure" }, null, 2),
   );
+  const [delay, setDelay] = useState(mock?.delayMs ?? 0);
+  const [simulate, setSimulate] = useState(mock?.offline ?? false);
   const [busy, setBusy] = useState(false);
   const replay = m?.replayConfig as
     { body?: string; contentType?: string; incomplete?: boolean } | undefined;
@@ -49,6 +52,8 @@ function RequestActions({
     try {
       const res = await fetch(url, {
         method,
+        mode: "same-origin",
+        redirect: "error",
         body: replay.body,
         headers: replay.contentType
           ? { "content-type": replay.contentType }
@@ -94,7 +99,12 @@ function RequestActions({
           onSubmit={(e) => {
             e.preventDefault();
             try {
-              mocks[key] = { status, body: JSON.parse(body) };
+              mocks[key] = {
+                status,
+                body: simulate ? null : JSON.parse(body),
+                delayMs: delay,
+                offline: simulate,
+              };
               setEditing(false);
               notify("Mock active for " + key);
             } catch {
@@ -102,6 +112,46 @@ function RequestActions({
             }
           }}
         >
+          <label>
+            Preset{" "}
+            <select
+              aria-label="Mock preset"
+              defaultValue={simulate ? "offline" : "custom"}
+              onChange={(e) => {
+                const v = e.target.value;
+                setSimulate(v === "offline");
+                if (v === "custom" || v === "offline") return;
+                setStatus(Number(v));
+                setBody(
+                  v === "200"
+                    ? '{"ok":true}'
+                    : v === "429"
+                      ? '{"error":"Rate limited"}'
+                      : '{"error":"Unavailable"}',
+                );
+              }}
+            >
+              <option value="custom">Custom</option>
+              <option value="200">Success</option>
+              <option value="429">Rate limit</option>
+              <option value="503">Unavailable</option>
+              <option value="offline">Offline</option>
+            </select>
+          </label>
+          <label>
+            Delay (ms){" "}
+            <input
+              type="number"
+              min={0}
+              max={30000}
+              value={delay}
+              onChange={(e) => setDelay(Number(e.target.value))}
+            />
+          </label>
+          <small>
+            Applies to fetch requests for this method and path, including all
+            query variants.
+          </small>
           <label>
             HTTP status{" "}
             <input
@@ -114,6 +164,8 @@ function RequestActions({
             />
           </label>
           <textarea
+            disabled={simulate}
+            maxLength={8192}
             aria-label="Mock response JSON"
             spellCheck={false}
             value={body}
@@ -244,6 +296,8 @@ function StateChanges({ metadata }: { metadata: TraceEvent["metadata"] }) {
 
 export function Inspector({
   group,
+  pinned,
+  pin,
   selected,
   select,
   back,
@@ -251,6 +305,8 @@ export function Inspector({
   notify,
 }: {
   group: Group;
+  pinned?: Group;
+  pin: (g?: Group) => void;
   selected?: string;
   select: (id: string) => void;
   back: () => void;
@@ -268,6 +324,11 @@ export function Inspector({
           <ArrowLeft />
         </button>
         <strong title={group.title}>{group.title}</strong>
+        {!pinned && (
+          <button title="Pin group for comparison" onClick={() => pin(group)}>
+            Pin
+          </button>
+        )}
         <button
           title="Copy event JSON"
           onClick={async () => {
@@ -284,6 +345,9 @@ export function Inspector({
           <Copy />
         </button>
       </div>
+      {pinned && (
+        <Comparison base={pinned} current={group} clear={() => pin()} />
+      )}
       {group.items.length > 1 && (
         <>
           <div className="caption">
@@ -337,7 +401,9 @@ export function Inspector({
         </span>
       </div>
       {event.traceId && <div className="trace">Trace · {event.traceId}</div>}
+      <Details event={event} group={group} />
       {!offline &&
+        isLiveRequest(event) &&
         event.type === "NETWORK_REQUEST" &&
         event.source === "window.fetch" &&
         !event.metadata?.server && (

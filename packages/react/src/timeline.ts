@@ -189,3 +189,33 @@ export function searchGroups(term: string) {
     });
   };
 }
+
+export function markdownReport(events: TraceEvent[]) {
+  const groups = timeline(events);
+  const lines = [
+    "# Traceora diagnostic report",
+    "",
+    events.length + " events in " + groups.length + " groups",
+    "",
+    "| Group | Events | Duration | HTTP | Failed |",
+    "| --- | ---: | ---: | --- | --- |",
+  ];
+  for (const [i, g] of groups.entries()) {
+    lines.push(
+      "| " +
+        (i + 1) +
+        " · " +
+        g.root.type +
+        " | " +
+        g.items.length +
+        " | " +
+        time(g.elapsed) +
+        " | " +
+        (g.status ?? "—") +
+        " | " +
+        (g.items.some(failed) ? "Yes" : "No") +
+        " |",
+    );
+  }
+  return lines.join("\n");
+}

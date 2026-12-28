@@ -1,3 +1,4 @@
+import { markRequest, previewFetch, previewXHR } from "./preview";
 import {
   actionRoot,
   automaticEnabled,
@@ -10,6 +11,8 @@ import { sanitizeTraceData, isTraceEvent } from "./types";
 export interface RequestMock {
   status: number;
   body: unknown;
+  delayMs?: number;
+  offline?: boolean;
 }
 export function requestMocks() {
   const host = window as Window & {
@@ -21,6 +24,7 @@ export function requestMocks() {
 export interface NetworkInstrumentationConfig {
   allowedTracingOrigins?: (string | RegExp)[];
   captureRequestBodies?: boolean;
+  captureResponseBodies?: boolean;
   captureRequestHeaders?: boolean;
   /** Opt in only when the server accepts the extra CORS header. */
   propagateRequestId?: boolean;
@@ -199,7 +203,8 @@ export function setupNetworkInstrumentation(
       if (
         instrumentationConfig?.captureRequestBodies &&
         body &&
-        typeof body === "string"
+        typeof body === "string" &&
+        body.length <= 8192
       ) {
         requestBody = String(sanitizeTraceData(body));
         const parsed = JSON.parse(body);
@@ -247,6 +252,7 @@ export function setupNetworkInstrumentation(
                 contentType: headers.get("content-type"),
                 incomplete:
                   url.includes("?") ||
+                  sanitizeTraceData(displayUrl) !== displayUrl ||
                   (resource instanceof Request && !!resource.body) ||
                   (config?.body != null && requestBody !== config.body),
               },
@@ -255,13 +261,36 @@ export function setupNetworkInstrumentation(
       },
     });
 
+    markRequest(request);
     const propagate = shouldInject && instrumentationConfig?.propagateRequestId;
     if (propagate && !headers.has(requestHeader))
       headers.set(requestHeader, request.id);
     const startTime = performance.now();
 
+    const mock = requestMocks()[method.toUpperCase() + " " + displayUrl];
     try {
-      const mock = requestMocks()[method.toUpperCase() + " " + displayUrl];
+      if (mock) {
+        const signal =
+          config?.signal ??
+          (resource instanceof Request ? resource.signal : undefined);
+        signal?.throwIfAborted();
+        if (mock.delayMs)
+          await new Promise<void>((resolve, reject) => {
+            const abort = () => {
+              clearTimeout(timer);
+              reject(signal?.reason);
+            };
+            const timer = setTimeout(
+              () => {
+                signal?.removeEventListener("abort", abort);
+                resolve();
+              },
+              Math.min(30000, Math.max(0, mock.delayMs!)),
+            );
+            signal?.addEventListener("abort", abort, { once: true });
+          });
+        if (mock.offline) throw new TypeError("Simulated offline");
+      }
       const response = mock
         ? new Response(
             [204, 205, 304].includes(mock.status)
@@ -290,7 +319,7 @@ export function setupNetworkInstrumentation(
       const contentLength = response.headers.get("content-length");
       const sizeBytes = contentLength ? parseInt(contentLength, 10) : undefined;
 
-      trace.emit({
+      const result = trace.emit({
         type: "NETWORK_RESPONSE",
         parentId: request.id,
         source: "window.fetch",
@@ -305,6 +334,12 @@ export function setupNetworkInstrumentation(
         },
       });
 
+      if (
+        instrumentationConfig?.captureResponseBodies &&
+        emitter.enabled &&
+        displayUrl.startsWith(window.location.origin + "/")
+      )
+        previewFetch(result, response);
       return response;
     } catch (error) {
       if (!active || generation !== emitter.revision.generation) throw error;
@@ -318,6 +353,7 @@ export function setupNetworkInstrumentation(
         metadata: {
           url: displayUrl,
           method,
+          ...(mock ? { mocked: true, offline: !!mock.offline } : {}),
           ...(error instanceof Error && error.name === "AbortError"
             ? { aborted: true }
             : {}),
@@ -440,7 +476,7 @@ export function setupNetworkInstrumentation(
               request.id,
               propagate ? xhr.getResponseHeader(requestHeader) : null,
             );
-          xhr._traceora_trace.emit({
+          const result = xhr._traceora_trace.emit({
             parentId: request.id,
             type: "NETWORK_RESPONSE",
             source: "XMLHttpRequest",
@@ -453,6 +489,8 @@ export function setupNetworkInstrumentation(
               sizeBytes,
             },
           });
+          if (instrumentationConfig?.captureResponseBodies && emitter.enabled)
+            previewXHR(result, xhr);
         };
 
         const handleError = (aborted: boolean) => {

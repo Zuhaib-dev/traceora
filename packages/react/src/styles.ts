@@ -45,7 +45,7 @@ header,footer{background:var(--layer)}
 .status[data-idle=true]{color:var(--amber)}
 .grow{flex:1}
 .filters{gap:12px;justify-content:space-between;border-bottom:1px solid var(--line);padding:0 12px}
-nav{gap:7px}
+nav{gap:7px;flex:none}.filters select{width:100px;flex:none;background:var(--layer)}
 nav button{height:42px;border-bottom:2px solid transparent;border-radius:0;padding:0 6px;font-size:12px}
 nav button[aria-pressed=true]{border-color:var(--accent);color:var(--accent)}
 .search{border-radius:5px;border:1px solid var(--line);color:var(--muted);padding-left:8px;background:var(--layer);width:208px}
@@ -107,7 +107,15 @@ del{color:var(--rose)}ins{color:var(--accent)}
 select{background:var(--raised);border:1px solid var(--line);color:var(--text);font:12px var(--font);padding:6px;border-radius:5px}
 .more{margin:10px 0 0}
 .tools .primary{background:var(--accent);color:var(--bg)}
-.mock{margin-top:10px}
+.mock,.comparison{margin-top:10px;display:flex;flex-wrap:wrap;align-items:center;gap:8px;background:var(--layer);border:1px solid var(--line);padding:10px;border-radius:6px}
+.mock small,.facts dt,.comparison{color:var(--muted);font-size:12px}
+.comparison{display:grid;gap:4px;overflow-wrap:anywhere}
+.comparison .caption{margin:0}
+.facts{display:grid;grid-template-columns:auto minmax(0,1fr);gap:5px 14px;font-size:12px}
+.facts dd{margin:0;overflow-wrap:anywhere;font-family:var(--mono)}
+summary{cursor:pointer;color:var(--accent);padding:5px 0}
+.payload{display:block;white-space:pre-wrap;overflow-wrap:anywhere;background:var(--layer);padding:8px}
+.review select{align-self:flex-start}
 textarea,input[type=number]{border:1px solid var(--line);border-radius:5px;padding:7px;background:var(--layer)}
 textarea{width:100%;min-height:90px;resize:vertical;margin-top:8px;font-size:12px}
 input[type=number]{width:80px}
@@ -128,7 +136,7 @@ footer label{gap:6px;cursor:pointer}
 .review textarea{flex:1}
 .notice{background:var(--raised);border:1px solid var(--line);position:absolute;left:12px;bottom:44px;z-index:3;max-width:calc(100% - 24px);overflow-wrap:anywhere;color:var(--text);box-shadow:var(--shadow);padding:8px 12px}
 @container(max-width:619px){
-  .filters{flex-direction:column;gap:6px;padding:0 6px 7px}
+  .filters{display:grid;grid-template-columns:96px minmax(0,1fr);gap:6px;padding:0 6px 7px}nav{grid-column:1/-1}
   nav,.search{width:100%;justify-content:space-between}
   nav{gap:0}nav button{height:33px;padding:0 3px;font-size:11px}
   .body{grid-template-columns:minmax(0,1fr)}

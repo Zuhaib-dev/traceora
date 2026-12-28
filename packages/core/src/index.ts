@@ -26,3 +26,4 @@ export * from "./runtime";
 export * from "./session";
 export * from "./connection";
 export * from "./insights";
+export { responsePreview, isLiveRequest } from "./preview";

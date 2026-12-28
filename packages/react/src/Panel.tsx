@@ -42,7 +42,15 @@ import {
   requestMocks,
 } from "@traceora/core";
 import { Session, readSession, writeSession } from "./session";
-import { Filter, filters, timeline, time, searchGroups } from "./timeline";
+import {
+  markdownReport,
+  type Group,
+  Filter,
+  filters,
+  timeline,
+  time,
+  searchGroups,
+} from "./timeline";
 import { Inspector } from "./Inspector";
 import { styles } from "./styles";
 
@@ -116,16 +124,20 @@ function Panel({ session, insights = session.insights }: PanelProps) {
   const { open, expanded, filter } = layout;
   const [remember, setRemember] = useState(session.remember);
   useEffect(() => {
+    pin(undefined);
     setRemember(session.remember);
     setLive({ events: [] });
     setReport(undefined);
     setPaused(false);
     setDraft(undefined);
   }, [session]);
+  const [view, setView] = useState("");
   const [query, setQuery] = useState("");
   const [live, setLive] = useState<Snapshot>({ events: [] });
   const [paused, setPaused] = useState(false);
   const [report, setReport] = useState<TraceEvent[]>();
+  const [pinned, pin] = useState<Group>();
+  const [format, setFormat] = useState<"JSON" | "Markdown">("JSON");
   const [draft, setDraft] = useState<string>();
   const [message, notify] = useState("");
   const [selection, select] = useState<string>();
@@ -195,7 +207,8 @@ function Panel({ session, insights = session.insights }: PanelProps) {
       frame = 0;
     };
     refresh();
-    const stop = emitter.subscribeChanges(() => {
+    const stop = emitter.subscribeChanges((change) => {
+      if (change.type === "clear") pin(undefined);
       if (!frame) frame = requestAnimationFrame(refresh);
     });
     return () => {
@@ -238,10 +251,15 @@ function Panel({ session, insights = session.insights }: PanelProps) {
   const matches = groups.filter(
     (g) =>
       (filter === "All" || g.categories.has(filter)) &&
+      (!view || g.items.some((e) => e.type.startsWith(view))) &&
       (match(g) || g.items.some((e) => visibleIds.has(e.id))),
   );
   const current =
     matches.find((g) => g.items.some((e) => e.id === selection)) ?? matches[0];
+  const focusEvent =
+    current?.items.find((e) => e.id === selection) ??
+    (view ? current?.items.find((e) => e.type.startsWith(view)) : undefined) ??
+    current?.main;
   const big = open && expanded;
   const floating = layout.dock === "float";
   const bottom = layout.dock === "bottom";
@@ -262,7 +280,7 @@ function Panel({ session, insights = session.insights }: PanelProps) {
   const split = Math.min(splitMax, Math.max(splitMin, layout.split));
   React.useLayoutEffect(() => {
     if (list.current) list.current.scrollTop = 0;
-  }, [filter, query, report]);
+  }, [filter, query, report, view]);
   function back() {
     setInspect(false);
     requestAnimationFrame(() => {
@@ -312,6 +330,7 @@ function Panel({ session, insights = session.insights }: PanelProps) {
     },
   };
   function reset() {
+    setView("");
     setQuery("");
     select(undefined);
     setInspect(false);
@@ -319,6 +338,7 @@ function Panel({ session, insights = session.insights }: PanelProps) {
     patch({ filter: "All" });
   }
   function review() {
+    setFormat("JSON");
     const data = createDiagnosticReport(events, { maxEvents: 5000 });
     const pretty = JSON.stringify(data, null, 2);
     setDraft(
@@ -329,16 +349,23 @@ function Panel({ session, insights = session.insights }: PanelProps) {
   }
   function download() {
     try {
-      const parsed = parseDiagnosticReport(draft);
+      if (!draft || new TextEncoder().encode(draft).length > MAX_REPORT_BYTES)
+        throw new Error("Check report size");
+      const parsed =
+        format === "JSON" ? parseDiagnosticReport(draft) : undefined;
       const a = document.createElement("a");
       a.href = URL.createObjectURL(
-        new Blob([JSON.stringify(parsed)], { type: "application/json" }),
+        new Blob([parsed ? JSON.stringify(parsed) : draft], {
+          type: parsed ? "application/json" : "text/markdown",
+        }),
       );
-      a.download = "traceora-" + Date.now() + ".json";
+      a.download = "traceora-" + Date.now() + (parsed ? ".json" : ".md");
       a.click();
       setTimeout(() => URL.revokeObjectURL(a.href), 1000);
       setDraft(undefined);
-      notify("Saved " + parsed.eventCount + " events");
+      notify(
+        parsed ? "Saved " + parsed.eventCount + " events" : "Saved Markdown",
+      );
     } catch (err) {
       notify((err as Error).message);
     }
@@ -469,6 +496,7 @@ function Panel({ session, insights = session.insights }: PanelProps) {
                 <button
                   title="Clear history"
                   onClick={() => {
+                    pin(undefined);
                     emitter.clear();
                     setLive({ events: [] });
                     setQuery("");
@@ -611,6 +639,7 @@ function Panel({ session, insights = session.insights }: PanelProps) {
                   key={f}
                   aria-pressed={filter === f}
                   onClick={() => {
+                    setView("");
                     patch({ filter: f });
                     setInspect(false);
                     setFindingLimit(10);
@@ -620,6 +649,22 @@ function Panel({ session, insights = session.insights }: PanelProps) {
                 </button>
               ))}
             </nav>
+            <select
+              aria-label="Inspector view"
+              value={view}
+              onChange={(e) => {
+                setView(e.target.value);
+                patch({ filter: "All" });
+                select(undefined);
+                setInspect(false);
+              }}
+            >
+              <option value="">All types</option>
+              <option value="DATABASE_QUERY">Database</option>
+              <option value="CONSOLE_">Console</option>
+              <option value="WEB_VITALS">Web vitals</option>
+              <option value="COMPONENT_RENDER">Renders</option>
+            </select>
             <label className="search">
               <Search />
               <input
@@ -732,7 +777,14 @@ function Panel({ session, insights = session.insights }: PanelProps) {
                       className="row"
                       data-kind={g.kind}
                       aria-pressed={current === g}
-                      onClick={() => go(g.main.id)}
+                      onClick={() =>
+                        go(
+                          (view
+                            ? g.items.find((e) => e.type.startsWith(view))
+                            : undefined
+                          )?.id ?? g.main.id,
+                        )
+                      }
                       title={g.title}
                     >
                       <Icon />
@@ -794,7 +846,9 @@ function Panel({ session, insights = session.insights }: PanelProps) {
               <Inspector
                 key={current.id}
                 group={current}
-                selected={selection}
+                pinned={pinned}
+                pin={pin}
+                selected={focusEvent?.id}
                 select={go}
                 back={back}
                 notify={notify}
@@ -877,8 +931,29 @@ function Panel({ session, insights = session.insights }: PanelProps) {
             <section className="review" aria-label="Review report">
               <strong>Review report</strong>
               <span>Check for private data before sharing.</span>
+              <select
+                aria-label="Report format"
+                value={format}
+                onChange={(e) => {
+                  if (e.target.value === "JSON") {
+                    review();
+                    return;
+                  }
+                  try {
+                    setDraft(
+                      markdownReport(parseDiagnosticReport(draft).events),
+                    );
+                    setFormat("Markdown");
+                  } catch {
+                    notify("Check the JSON before converting");
+                  }
+                }}
+              >
+                <option>JSON</option>
+                <option>Markdown</option>
+              </select>
               <textarea
-                aria-label="Report JSON"
+                aria-label={"Report " + format}
                 value={draft}
                 spellCheck={false}
                 onChange={(e) => setDraft(e.target.value)}
@@ -887,7 +962,7 @@ function Panel({ session, insights = session.insights }: PanelProps) {
                 <button onClick={() => setDraft(undefined)}>Cancel</button>
                 <button className="primary" onClick={download}>
                   <Check />
-                  Download JSON
+                  Download {format}
                 </button>
               </div>
             </section>

@@ -5,8 +5,9 @@ let nextInstance = 0;
 /**
  * Automatically tracks the lifecycle (Mount, Render, Unmount) and render duration of a React component.
  */
-export function useComponentTrace(componentName: string) {
+export function useComponentTrace(componentName: string, props?: object) {
   const emitter = useOptionalEmitter();
+  const previous = useRef<object>();
   const renderCount = useRef(0);
   const instance = useRef<string>();
   if (!instance.current) instance.current = "react-" + ++nextInstance;
@@ -24,6 +25,22 @@ export function useComponentTrace(componentName: string) {
     const renderDuration = performance.now() - renderStartTime;
     const durationMs = Math.round(renderDuration * 100) / 100;
 
+    const prior = previous.current;
+    previous.current = props;
+    let changedProps: string[] | undefined;
+    if (prior && props)
+      try {
+        const keys = new Set([...Object.keys(prior), ...Object.keys(props)]);
+        changedProps = Array.from(keys)
+          .filter((key) => {
+            const a = Object.getOwnPropertyDescriptor(prior, key),
+              b = Object.getOwnPropertyDescriptor(props, key);
+            return !a || !b || !Object.is(a.value, b.value) || a.get !== b.get;
+          })
+          .slice(0, 50);
+      } catch {
+        /* Ignore opaque props. */
+      }
     if (isFirstRender.current) {
       isFirstRender.current = false;
       emitter.emit({
@@ -41,6 +58,7 @@ export function useComponentTrace(componentName: string) {
         type: "COMPONENT_RENDER",
         source: componentName,
         metadata: {
+          ...(changedProps ? { changedProps } : {}),
           renderCount: renderCount.current,
           durationMs,
           instanceId: instance.current,
