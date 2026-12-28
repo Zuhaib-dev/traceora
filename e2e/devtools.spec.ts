@@ -327,25 +327,35 @@ test("overlapping checkouts and an unrelated poll keep independent requests", as
   await page.getByRole("button", { name: "Checkout", exact: true }).click();
   await started;
   try {
+    await page.getByText("Auto checkout", { exact: true }).click();
     await page.evaluate(async () => {
-      await Promise.all([
-        fetch("/api/checkout", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: "{}",
-        }),
-        fetch("/api/users"),
-      ]);
+      await fetch("/api/users");
     });
+    await expect(page.locator("output")).toHaveText("HTTP 400");
   } finally {
     release();
   }
-  await expect(page.locator("output")).toHaveText("HTTP 400");
+  await expect
+    .poll(
+      async () =>
+        (await events(page)).filter((e) => e.type === "NETWORK_RESPONSE")
+          .length,
+    )
+    .toBe(3);
   const data = await events(page);
   const requests = data.filter(
     (e) => e.type === "NETWORK_REQUEST" && e.source === "window.fetch",
   );
   expect(requests).toHaveLength(3);
+  const roots = data.filter((e) => e.type === "USER_INTERACTION");
+  expect(roots.map((e) => e.source)).toEqual(["Checkout", "Click button"]);
+  for (const [i, root] of roots.entries())
+    expect(requests[i]).toMatchObject({
+      traceId: root.traceId,
+      parentId: root.id,
+    });
+  expect(requests[2].parentId).toBeUndefined();
+  expect(requests[2].metadata?.background).toBe(true);
   expect(new Set(requests.map((e) => e.traceId)).size).toBe(3);
   const responses = data.filter((e) => e.type === "NETWORK_RESPONSE");
   expect(responses).toHaveLength(3);
@@ -384,4 +394,103 @@ test("XHR cancellation and clear discard late responses", async ({ page }) => {
     });
   });
   expect((await events(page)).filter((e) => e.traceId)).toEqual([]);
+});
+
+test("keyboard submit and nested submit clicks produce one private root each", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await expect(page.getByTitle("Open Traceora DevTools")).toBeVisible();
+  await page.evaluate(() => {
+    const form = document.createElement("form");
+    form.innerHTML =
+      '<input value="customer-private"><button type="submit" id="customer-private"><span>Pay customer-private</span></button>';
+    form.onsubmit = (e) => {
+      e.preventDefault();
+      void fetch("/api/users");
+    };
+    document.body.prepend(form);
+  });
+  for (const keyboard of [true, false]) {
+    const response = page.waitForResponse("**/api/users");
+    if (keyboard) await page.locator("form input").press("Enter");
+    else await page.locator("form span").click();
+    await response;
+  }
+  const data = await events(page);
+  const roots = data.filter((e) => e.type === "USER_INTERACTION");
+  expect(roots.map((e) => e.source)).toEqual(["Submit form", "Submit form"]);
+  expect(
+    data.filter((e) => e.type === "NETWORK_REQUEST").map((e) => e.parentId),
+  ).toEqual(roots.map((e) => e.id));
+  expect(JSON.stringify(data)).not.toContain("customer-private");
+});
+
+test("only synchronous fetch, XHR and history share a stopped click", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await expect(page.getByTitle("Open Traceora DevTools")).toBeVisible();
+  await page.evaluate(() => {
+    const button = document.createElement("button");
+    button.textContent = "Scope";
+    button.onclick = async (e) => {
+      e.stopPropagation();
+      history.pushState(
+        { private: "hidden-user" },
+        "",
+        "/account/hidden-user?token=hidden-user",
+      );
+      const xhr = new XMLHttpRequest();
+      xhr.open("GET", "/api/users");
+      xhr.send();
+      void fetch("/api/users");
+      await Promise.resolve();
+      void fetch("/api/users");
+      setTimeout(() => void fetch("/api/users"), 0);
+    };
+    document.body.prepend(button);
+  });
+  await page.getByRole("button", { name: "Scope" }).press("Space");
+  await expect
+    .poll(
+      async () =>
+        (await events(page)).filter((e) => e.type === "NETWORK_RESPONSE")
+          .length,
+    )
+    .toBe(4);
+  const data = await events(page);
+  const roots = data.filter((e) => e.type === "USER_INTERACTION");
+  expect(roots).toHaveLength(1);
+  const req = data.filter((e) => e.type === "NETWORK_REQUEST");
+  expect(req.map((e) => e.parentId)).toEqual([
+    roots[0].id,
+    roots[0].id,
+    undefined,
+    undefined,
+  ]);
+  expect(new Set(req.map((e) => e.traceId)).size).toBe(3);
+  expect(data.find((e) => e.type === "ROUTE_CHANGE")?.parentId).toBe(
+    roots[0].id,
+  );
+  expect(JSON.stringify(data)).not.toContain("hidden-user");
+});
+
+test("panel, ignored subtrees, editable content and synthetic clicks stay out of automatic actions", async ({
+  page,
+}) => {
+  await open(page);
+  await page.evaluate(() => {
+    const box = document.createElement("div");
+    box.innerHTML =
+      "<button data-traceora-ignore>Ignore</button><div contenteditable><button>Editable</button></div><button>Synthetic</button>";
+    document.body.prepend(box);
+    box.querySelectorAll("button")[2].click();
+  });
+  await page.getByText("Ignore", { exact: true }).click();
+  await page.getByText("Editable", { exact: true }).click();
+  await page.getByRole("button", { name: "Network", exact: true }).click();
+  expect(
+    (await events(page)).filter((e) => e.type === "USER_INTERACTION"),
+  ).toEqual([]);
 });

@@ -100,12 +100,21 @@ function classify(event: Event) {
 
 export function observeActions(emitter: EventEmitter) {
   const actions = new WeakMap<Event, Action>();
+  // Chromium can retain window.event through a microtask checkpoint. Once
+  // work is observed, close this dispatch before its queued continuations.
+  const observed = new WeakSet<Event>();
   const submissions = new WeakMap<Element, Action>();
   const pending = new Map<Action, ReturnType<typeof setTimeout>>();
   const context: Context = {
     current() {
       const event = window.event;
-      return event?.eventPhase ? actions.get(event) : undefined;
+      if (!event?.eventPhase) return;
+      const action = actions.get(event);
+      if (action && !observed.has(event)) {
+        observed.add(event);
+        queueMicrotask(() => actions.delete(event));
+      }
+      return action;
     },
   };
   contexts.set(emitter, context);

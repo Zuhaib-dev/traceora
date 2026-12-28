@@ -73,6 +73,24 @@ function App() {
         >
           Checkout
         </button>
+        <button
+          type="button"
+          onClick={async () => {
+            setStatus("Pending");
+            try {
+              const response = await fetch("/api/checkout", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ amount: quantity * 30 }),
+              });
+              setStatus("HTTP " + response.status);
+            } catch {
+              setStatus("Offline");
+            }
+          }}
+        >
+          <span>Auto checkout</span>
+        </button>
       </section>
       <section>
         <h2>Diagnostics</h2>
