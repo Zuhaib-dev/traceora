@@ -1,3 +1,5 @@
+import { claimExplicit } from "./interactions";
+import { eventId, traceIdForRoot } from "./identity";
 import { TraceEvent } from "./types";
 import { EventStore, type EventCursor, type StoreChange } from "./EventStore";
 import { projectTraceEvent } from "./privacy";
@@ -6,15 +8,6 @@ export type TraceHandle = Pick<
   ReturnType<EventEmitter["startTrace"]>,
   "traceId" | "emit"
 >;
-
-// randomUUID may be unavailable on a development LAN origin.
-function eventId() {
-  if (typeof globalThis.crypto?.randomUUID === "function")
-    return crypto.randomUUID();
-  return Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) =>
-    b.toString(16).padStart(2, "0"),
-  ).join("");
-}
 
 function sameOrigin(url: string) {
   try {
@@ -113,9 +106,13 @@ export class EventEmitter {
   }
 
   startTrace(name: string, metadata?: Record<string, unknown>) {
-    const traceId = `trace_${eventId().replace(/-/g, "").slice(0, 12)}`;
+    const traceId = traceIdForRoot();
+    const id = eventId();
+    claimExplicit(this, { traceId, id });
 
-    const root = this.emit({
+    const root = this.record({
+      id,
+      timestamp: Date.now(),
       type: "USER_INTERACTION",
       source: name,
       traceId,

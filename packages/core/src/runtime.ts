@@ -1,3 +1,4 @@
+import { observeActions } from "./interactions";
 import {
   setupNetworkInstrumentation,
   type NetworkInstrumentationConfig,
@@ -12,6 +13,8 @@ import type { EventEmitter } from "./EventEmitter";
 
 export interface TraceRuntimeOptions
   extends SessionOptions, NetworkInstrumentationConfig {
+  /** Track trusted actions and synchronous work in this document. */
+  autoTrace?: boolean;
   enabled?: boolean;
   maxEvents?: number;
 }
@@ -86,6 +89,7 @@ export function createTraceRuntime(options: TraceRuntimeOptions = {}) {
         host.__traceora_emitter = emitter;
         host.__TRACEORA_MOCKS__ = mocks;
         cleanup.push(session.connect());
+        if (options.autoTrace) cleanup.push(observeActions(emitter));
         for (const setup of [
           setupNetworkInstrumentation,
           setupErrorInstrumentation,

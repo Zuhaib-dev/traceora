@@ -67,6 +67,7 @@ const RuntimeProvider: React.FC<ProviderProps> = ({ children, config }) => {
     captureRequestBodies,
     captureRequestHeaders,
     propagateRequestId,
+    autoTrace,
   } = config ?? {};
   // Only reconnect when an actual rule changes, even with inline provider config.
   const origins = JSON.stringify(
@@ -84,6 +85,7 @@ const RuntimeProvider: React.FC<ProviderProps> = ({ children, config }) => {
       captureRequestBodies,
       captureRequestHeaders,
       propagateRequestId,
+      autoTrace,
       allowedTracingOrigins: rules.map((rule) =>
         typeof rule === "string" ? rule : new RegExp(...rule),
       ),
@@ -97,6 +99,7 @@ const RuntimeProvider: React.FC<ProviderProps> = ({ children, config }) => {
     captureRequestBodies,
     captureRequestHeaders,
     propagateRequestId,
+    autoTrace,
   ]);
   const { session, emitter } = runtime;
   const active = useSyncExternalStore(
