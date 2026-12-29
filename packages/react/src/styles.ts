@@ -32,6 +32,11 @@ svg{width:16px;height:16px;flex:none;stroke-width:1.8}
 .connection{padding:3px 10px;border-bottom:1px solid var(--line);font-size:12px;justify-content:flex-end}
 .connection span{margin-right:auto;color:var(--muted)}
 .connection [data-paired=true]{color:var(--accent)}
+.ai-access{flex:1 0 100%;padding:8px 0;border-top:1px solid var(--line);overflow:auto;max-height: min(26vh,142px);overflow-wrap:anywhere}
+.ai-access p{margin:4px 0}
+.ai-access code{font:12px var(--mono);color:var(--accent)}
+.ai-access small{color:var(--muted);font-size:11px}
+.connection button[aria-expanded=true]{color:var(--accent);background:var(--selected)}
 .connection input{width:140px;border:1px solid var(--line);background:var(--layer);padding:5px;border-radius:4px}
 .panel{display:flex;flex-direction:column;height:100%;border:1px solid var(--line);background:var(--bg);border-radius:8px;box-shadow:var(--shadow);overflow:hidden}
 .line,.brand,.tools,.filters,nav,.search,.status,footer label,.caption{display:flex;align-items:center}

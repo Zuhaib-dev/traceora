@@ -25,7 +25,16 @@ export const retry: CollectorReply = { version: 1, status: "retry" };
 export interface LocalMessage {
   version: 1;
   op:
-    "pair" | "node" | "batch" | "clear" | "revoke" | "status" | "read" | "mcp";
+    | "pair"
+    | "node"
+    | "batch"
+    | "clear"
+    | "revoke"
+    | "status"
+    | "read"
+    | "mcp"
+    | "request-mcp"
+    | "mcp-health";
   token?: string;
   session?: string;
   generation?: number;
@@ -107,7 +116,11 @@ export async function startCollector(
   const projectId = secret();
   let reader = secret();
   const grants = new Map<string, number>();
+  // A pending code proves which local stdio process the owner is approving.
+  const pending = new Map<string, { token: string; expires: number }>();
   function expireReaders() {
+    for (const [code, request] of pending)
+      if (request.expires <= Date.now()) pending.delete(code);
     for (const [token, deadline] of grants)
       if (deadline <= Date.now()) grants.delete(token);
   }
@@ -138,6 +151,7 @@ export async function startCollector(
   function clear() {
     code = "";
     grants.clear();
+    pending.clear();
     rows.clear();
     writers.clear();
     generation++;
@@ -172,6 +186,22 @@ export async function startCollector(
       (m.op === "mcp" && grants.has(m.token ?? ""))
     )
       return { ...ok(), events: Array.from(rows.values(), (row) => row.event) };
+    if (m.op === "mcp-health")
+      return { version: 1, status: session ? "ok" : "stale" };
+    if (
+      m.op === "request-mcp" &&
+      session &&
+      typeof m.token === "string" &&
+      /^[a-f0-9]{48}$/.test(m.token)
+    ) {
+      for (const [id, request] of pending)
+        if (request.token === m.token)
+          return { version: 1, status: "ok", token: id };
+      if (pending.size >= 8 || grants.has(m.token)) return denied;
+      const id = randomBytes(6).toString("hex");
+      pending.set(id, { token: m.token, expires: Date.now() + 120000 });
+      return { version: 1, status: "ok", token: id };
+    }
     if (m.op === "pair") {
       if (!code || m.token !== code || Date.now() >= deadline) return denied;
       revoke();
@@ -294,6 +324,16 @@ export async function startCollector(
   expiry.unref();
   return {
     issueCode,
+    approveReader(code: string) {
+      expireReaders();
+      const request = pending.get(code);
+      if (!session || !request || grants.size >= 8)
+        throw Error(
+          "Unknown or expired code, or grant limit reached. Ask for traceora_status again or revoke-mcp.",
+        );
+      pending.delete(code);
+      grants.set(request.token, Date.now() + 30 * 60_000);
+    },
     issueReader() {
       expireReaders();
       if (!session || grants.size >= 8)
@@ -304,6 +344,7 @@ export async function startCollector(
     },
     revokeReaders() {
       grants.clear();
+      pending.clear();
     },
     get reader() {
       return reader;

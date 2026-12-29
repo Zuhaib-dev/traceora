@@ -64,6 +64,9 @@ jobs:
       - name: Validate public archives and v0.5.2 consumers
         run: pnpm check:packages
 
+      - name: Install packed CLI and verify the bundled MCP demo
+        run: pnpm check:tools
+
       - name: Check mixed workload and retained memory
         run: pnpm test:load
 

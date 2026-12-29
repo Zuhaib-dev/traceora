@@ -27,8 +27,18 @@ test("pair, deduplicate headers, receive late SQLite, clear, disconnect and revo
     await page.reload();
     await expect(page.getByText("Local · Offline")).toBeVisible();
     expect(calls).toEqual([]);
+    const ai = page.getByRole("button", { name: "AI connections" });
+    await ai.click();
+    await expect(page.getByText("Pair this tab first")).toBeVisible();
     const code = collector.issueCode();
     await pair(page, code);
+    await expect(page.getByText("Ready for approval")).toBeVisible();
+    const reader = collector.issueReader();
+    await expect(page.getByText("1 read-only grant")).toBeVisible({
+      timeout: 8000,
+    });
+    await expect(page.locator(".ai-access")).not.toContainText(reader);
+    await ai.click();
     const checkout = page.waitForResponse("**/api/checkout");
     await page.getByText("Auto checkout", { exact: true }).click();
     const response = await checkout;
@@ -129,6 +139,9 @@ test("bridge denies unexpected origins, reader and Node operations and incompati
     [origin + ".invalid", "pair", 1],
     [origin, "node", 1],
     [origin, "read", 1],
+    [origin, "mcp", 1],
+    [origin, "mcp-health", 1],
+    [origin, "request-mcp", 1],
     [origin, "pair", 2],
   ] as const) {
     const res = await request.post("/__traceora/collector", {

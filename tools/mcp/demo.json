@@ -1,0 +1,78 @@
+{
+  "format": "traceora-report",
+  "version": 1,
+  "createdAt": "2023-11-14T22:13:20.040Z",
+  "eventCount": 5,
+  "events": [
+    {
+      "type": "USER_INTERACTION",
+      "source": "Checkout",
+      "id": "evt_1",
+      "traceId": "trace_012345abcdef",
+      "timestamp": 1700000000000
+    },
+    {
+      "type": "NETWORK_REQUEST",
+      "parentId": "evt_1",
+      "source": "window.fetch",
+      "metadata": {
+        "method": "POST",
+        "url": "http://127.0.0.1:5198/api/checkout",
+        "replayConfig": {
+          "contentType": "application/json",
+          "body": "{}",
+          "incomplete": false
+        },
+        "frames": [
+          {
+            "fileName": "src/Checkout.tsx",
+            "lineNumber": 42,
+            "columnNumber": 5
+          }
+        ]
+      },
+      "id": "evt_2",
+      "traceId": "trace_012345abcdef",
+      "timestamp": 1700000000001
+    },
+    {
+      "type": "DATABASE_QUERY",
+      "parentId": "evt_2",
+      "source": "Prisma: Order.create",
+      "duration": 15,
+      "metadata": {
+        "server": true,
+        "operation": "create"
+      },
+      "id": "evt_3",
+      "traceId": "trace_012345abcdef",
+      "timestamp": 1700000000029
+    },
+    {
+      "type": "NETWORK_RESPONSE",
+      "parentId": "evt_2",
+      "source": "window.fetch",
+      "duration": 33,
+      "metadata": {
+        "method": "POST",
+        "url": "http://127.0.0.1:5198/api/checkout",
+        "status": 400,
+        "ok": false
+      },
+      "id": "evt_4",
+      "traceId": "trace_012345abcdef",
+      "timestamp": 1700000000034
+    },
+    {
+      "type": "STATE_CHANGE",
+      "parentId": "evt_1",
+      "source": "Checkout failed",
+      "metadata": {
+        "status": 400
+      },
+      "id": "evt_5",
+      "traceId": "trace_012345abcdef",
+      "timestamp": 1700000000035
+    }
+  ]
+}

@@ -1,5 +1,7 @@
 # Traceora documentation
 
+[Connect an AI assistant](./phase-10.5.md) · [Local collector](./phase-3.md) · [MCP tool reference](./phase-8.md)
+
 For maintainers, the [v1.0 Phase 0 plan](./v1-phase-0.md) covers proposed architecture, migration and release checks. Run the [Phase 10 release checks](./phase-10.md) before stable sign-off.
 
 [npm quickstart](https://traceora-web.vercel.app/docs) · [Version guide](https://traceora-web.vercel.app/docs/releases) · [Local playground](../examples/react-vite/README.md)

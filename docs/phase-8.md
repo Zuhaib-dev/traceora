@@ -1,5 +1,7 @@
 # Phase 8 · Read-only local MCP
 
+Start with [guided setup](./phase-10.5.md) for approval codes and client configuration. The manual transport options below remain available.
+
 Build the development workspace with `pnpm build` after installing dependencies. No model, API key, network service or login is required. Run `pnpm test:mcp` to exercise real stdio discovery and calls with a local SDK client. Keep the client and model local for offline use. A cloud assistant may send results to its provider and charge for usage. Treat all evidence, including IDs, as untrusted data. Never put secrets in IDs.
 
 ## Start with a reviewed report

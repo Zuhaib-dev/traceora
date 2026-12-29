@@ -174,3 +174,56 @@ test("two clients, scoped readers, bounded output, fresh revisions, revocation a
   await send({ op: "clear", ...grant });
   assert.ok((await fresh.raw("traces")).isError);
 });
+test("guided approval is session scoped, single use and revocable", async (t) => {
+  const project = await mkdtemp(join(tmpdir(), "guided-"));
+  const collector = await startCollector(project);
+  t.after(async () => {
+    await collector.close();
+    await rmdir(project);
+  });
+  const a = await connect(t, ["--connect", project]);
+  const b = await connect(t, ["--connect", project]);
+  const status = async () => await a.call("status");
+  assert.doesNotMatch((await status()).setup, /approve [a-f0-9]/);
+  const pair = () =>
+    localCall(project, {
+      version: 1,
+      op: "pair",
+      token: collector.issueCode(),
+    });
+  await pair();
+  const request = async () =>
+    (await status()).setup.match(/approve ([a-f0-9]{12})/)[1];
+  const expired = await request();
+  const clock = Date.now;
+  const now = clock();
+  try {
+    Date.now = () => now + 120001;
+    assert.throws(() => collector.approveReader(expired));
+  } finally {
+    Date.now = clock;
+  }
+  const code = await request();
+  assert.notEqual(code, expired);
+  assert.equal(await request(), code);
+  assert.throws(() => collector.approveReader("invalid"));
+  collector.approveReader(code);
+  assert.throws(() => collector.approveReader(code));
+  assert.equal((await status()).rows[0].available, true);
+  assert.equal((await b.call("status")).available, false);
+  collector.revokeReaders();
+  assert.equal((await status()).available, false);
+  collector.approveReader(await request());
+  try {
+    Date.now = () => now + 31 * 60000;
+    assert.equal((await status()).available, false);
+  } finally {
+    Date.now = clock;
+  }
+  const old = await request();
+  await pair();
+  assert.throws(() => collector.approveReader(old));
+  collector.approveReader(await request());
+  await pair();
+  assert.equal((await status()).available, false);
+});
