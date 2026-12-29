@@ -6,7 +6,7 @@ Connect an App Router interaction to work in a Node.js Route Handler. Keep the p
 
 [Package guide](https://traceora-web.vercel.app/docs/next) · [GitHub](https://github.com/zuhaib-dev/traceora/tree/main/packages/next) · [Report an issue](https://github.com/zuhaib-dev/traceora/issues)
 
-**npm v0.5.2** · [Install](#install-from-npm) · [Wrap the root layout](#wrap-the-root-layout) · [Trace a Route Handler](#trace-a-route-handler) · [Verify setup](#verify-setup)
+**v1.0.0** · [Install](#install-from-npm) · [Wrap the root layout](#wrap-the-root-layout) · [Trace a Route Handler](#trace-a-route-handler) · [Verify setup](#verify-setup)
 
 ## Install from npm
 
@@ -100,6 +100,10 @@ Run the server with NODE_ENV=development. Call /api/users with trace.fetch from 
 Use `withTraceora(handler, { enabled, allowedOrigins })` for explicit server settings. Use a fresh response with writable headers. Keep traced routes private. A standalone Server Action exposes events to its callback on the server.
 
 Use `config={{ persistHistory: false }}` on TraceoraNextProvider to disable saved history. See the [browser options](https://traceora-web.vercel.app/docs/react) and [Prisma and Mongoose setup](https://traceora-web.vercel.app/docs/node). The server entry point also exports both database adapters.
+
+## Using v1
+
+To deliver late events from a Node.js Route Handler, pass a development-only `producer` to `withTraceora`. Create it once with `createNodeProducer` from `@traceora/node`. A paired browser must propagate the request ID. Standard header tracing works independently.
 
 ## Verify setup
 

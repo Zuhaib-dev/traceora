@@ -1,4 +1,5 @@
-import release from "./published.json";
+import cli from "../../../../tools/cli/package.json";
+import mcp from "../../../../tools/mcp/package.json";
 import core from "../../../../packages/core/package.json";
 import react from "../../../../packages/react/package.json";
 import viteplugin from "../../../../packages/vite-plugin/package.json";
@@ -7,8 +8,8 @@ import node from "../../../../packages/node/package.json";
 import next from "../../../../packages/next/package.json";
 import playwright from "../../../../packages/playwright/package.json";
 
-// Update after all seven packages have shipped. Builds never depend on npm access.
-export const published = release.version;
+// Build the docs from package manifests. published.json records the last registry verification.
+export const releaseVersion = core.version;
 export const archiveVersion = "0.5.0";
 export const packages = [
   core,
@@ -18,6 +19,8 @@ export const packages = [
   node,
   next,
   playwright,
+  cli,
+  mcp,
 ].map(({ name, version, description }) => ({
   name,
   version,
@@ -26,16 +29,16 @@ export const packages = [
 }));
 export const site = "https://traceora-web.vercel.app";
 export const repo = "https://github.com/zuhaib-dev/traceora";
-export const editions = ["stable", "preview", "archived"] as const;
+export const editions = ["stable", "previous", "archived"] as const;
 export type Edition = (typeof editions)[number];
 export const prefix: Record<Edition, string> = {
   stable: "",
-  preview: "v1",
+  previous: "0.5.2",
   archived: archiveVersion,
 };
 export const versionLabel: Record<Edition, string> = {
-  stable: published,
-  preview: "1.0 preview",
+  stable: releaseVersion,
+  previous: prefix.previous,
   archived: archiveVersion,
 };
 export function url(slug = "", edition: Edition = "stable") {

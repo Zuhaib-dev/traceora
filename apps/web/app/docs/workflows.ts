@@ -1,5 +1,5 @@
 import type { Section, Topic } from "./catalog";
-import { published } from "./releases";
+
 function terminal(
   id: string,
   title: string,
@@ -9,9 +9,9 @@ function terminal(
 ): Section {
   return { id, title, text, code, file: "Terminal", note };
 }
-export const preview: Topic[] = [
+export const workflows: Topic[] = [
   {
-    slug: "",
+    slug: "checkout",
     group: "Getting started",
     title: "Debug a checkout",
     summary:
@@ -19,15 +19,15 @@ export const preview: Topic[] = [
     sections: [
       terminal(
         "build",
-        "Build the workspace",
-        "Use a checkout containing tools/cli and tools/mcp. From the repository root, use Node 22.13 or newer and pnpm 12.6.0.",
-        "pnpm install --frozen-lockfile\npnpm build",
+        "Install the CLI",
+        "Use Node 22.13 or newer. Install the CLI in the project where you want to use the assistant. It includes the MCP server and sample report.",
+        "npm install -D @traceora/cli@1.0.0",
       ),
       terminal(
         "demo",
         "Connect your assistant",
         "Choose Codex, Cursor, Claude Code, VS Code or Windsurf. Select demo, review the proposed configuration and confirm. Restart the client and open a new conversation.",
-        "pnpm traceora mcp setup",
+        "npx traceora mcp setup",
         "The demo uses synthetic data. A cloud assistant can send returned evidence to its provider and charge for model use.",
       ),
       {
@@ -49,8 +49,8 @@ export const preview: Topic[] = [
       terminal(
         "cleanup",
         "Remove the demo",
-        "Run removal with the same client and source flags. Replace codex with your client if needed. Confirm the preview and restart the client.",
-        "pnpm traceora mcp remove --client codex --demo",
+        "Run removal with the same client and source flags. Replace codex with your client if needed. Confirm removal and restart the client.",
+        "npx traceora mcp remove --client codex --demo",
       ),
     ],
   },
@@ -59,24 +59,24 @@ export const preview: Topic[] = [
     group: "Getting started",
     title: "CLI setup",
     summary:
-      "Use @traceora/cli to inspect an application, preview a small source edit and reverse it without changing dependencies.",
+      "Use @traceora/cli to inspect an application, review a small source edit and reverse it without changing dependencies.",
     sections: [
       terminal(
         "detect",
         "Inspect a project",
-        "Point the CLI at the app containing package.json. The example already has a provider, so a manual integration message is expected.",
-        "pnpm traceora status examples/react-vite\npnpm traceora doctor examples/react-vite",
+        "Run status in the directory containing package.json. Run doctor after setup to check dependencies and the managed entry.",
+        "npx traceora status",
       ),
       terminal(
         "init",
         "Review instrumentation",
-        "In a separate test app with the corresponding local adapter installed, preview the change first. Only run the second command after reviewing the proposed diff.",
-        "pnpm traceora init ../my-app\npnpm traceora init ../my-app --apply",
+        "In your app with the matching adapter installed, review the change first. Only run the second command after reviewing the proposed diff.",
+        "npx traceora init\nnpx traceora init --apply",
       ),
       {
         id: "targets",
         title: "Choose an entry point",
-        text: "The CLI stops if it finds ambiguous or unsupported entries. It leaves manual integrations intact.",
+        text: "For a mixed app, pass --framework react, --framework next or --framework express on setup and rollback. The CLI stops on ambiguous entry files. It leaves manual integrations intact.",
         rows: [
           [
             "React + Vite",
@@ -95,8 +95,8 @@ export const preview: Topic[] = [
       terminal(
         "undo",
         "Roll back a managed edit",
-        "Preview removal first. Review changed markers manually if the CLI cannot reproduce the original edit.",
-        "pnpm traceora remove ../my-app\npnpm traceora rollback ../my-app --apply",
+        "Review removal first. Review changed markers manually if the CLI cannot reproduce the original edit.",
+        "npx traceora remove\nnpx traceora rollback --apply",
       ),
     ],
   },
@@ -110,28 +110,50 @@ export const preview: Topic[] = [
       terminal(
         "register",
         "Register the live server",
-        "From the repository root, choose a client and confirm the printed path. Restart your assistant. Use the same project directory, user and temporary directory throughout.",
-        "pnpm traceora mcp list\npnpm traceora mcp setup --client codex",
+        "From your project root with @traceora/cli installed, choose a client and confirm the printed path. Restart your assistant. Use the same project directory, user and temporary directory throughout.",
+        "npx traceora mcp list\nnpx traceora mcp setup --client codex",
         "Codex and legacy Windsurf settings apply across workspaces. Cursor, Claude Code and VS Code use project files. Keep local paths out of Git.",
       ),
       terminal(
         "collector",
         "Start the collector",
         "Leave this terminal running. The browser pairing code lasts two minutes. Enter pair to generate a fresh one.",
-        "pnpm collector",
+        "npx traceora collector",
       ),
-      terminal(
-        "api",
-        "Start Express",
-        "In a second terminal, enable the Node producer. The demo can report SQLite work that finishes after response headers.",
-        "TRACEORA_CONNECTED=1 pnpm --filter express-server dev",
-      ),
-      terminal(
-        "browser",
-        "Start Vite",
-        "Use a third terminal. Open http://127.0.0.1:5198 and choose Connect collector in DevTools. Paste the browser code, select Pair and trigger Auto checkout.",
-        "TRACEORA_ORIGIN=http://127.0.0.1:5198 VITE_TRACEORA_CONNECTED=1 pnpm --filter react-vite exec vite --host 127.0.0.1 --port 5198 --strictPort",
-      ),
+      {
+        id: "bridge",
+        title: "Enable the Vite bridge",
+        text: "For a React app with Vite, install @traceora/node and @traceora/vite-plugin as development dependencies. Merge the following into your Vite config. Start Vite in the same project as the collector.",
+        file: "vite.config.ts",
+        code: `import { defineConfig } from "vite";
+import react from "@vitejs/plugin-react";
+import { collectorBridge } from "@traceora/node";
+import { traceoraPlugin } from "@traceora/vite-plugin";
+
+export default defineConfig({
+  server: { host: "127.0.0.1", port: 5198, strictPort: true },
+  plugins: [
+    traceoraPlugin({
+      collector: collectorBridge(process.cwd(), "http://127.0.0.1:5198"),
+    }),
+    react(),
+  ],
+});`,
+      },
+      {
+        id: "browser",
+        title: "Pair your browser",
+        text: "Enable connected mode on the provider in development. Open http://127.0.0.1:5198, choose Connect collector in DevTools and enter the browser code. Trigger a request after pairing.",
+        file: "src/main.tsx",
+        code: `<TraceoraProvider config={{
+  devtools: true,
+  autoTrace: true,
+  connectedMode: import.meta.env.DEV,
+  propagateRequestId: true,
+}}>
+  <App />
+</TraceoraProvider>`,
+      },
       {
         id: "approval",
         title: "Approve a reader",
@@ -142,7 +164,7 @@ export const preview: Topic[] = [
         "doctor",
         "Check pairing",
         "Doctor verifies the registration, eight tools and collector session. Open AI connections in DevTools for issued grants. A restarted client needs a new approval.",
-        "pnpm traceora mcp doctor --client codex",
+        "npx traceora mcp doctor --client codex",
       ),
     ],
   },
@@ -198,7 +220,7 @@ export const preview: Topic[] = [
       "Inspect TanStack Query 5, Zustand 5 and Redux Toolkit 2 subscriptions alongside the request that changed the UI.",
     sections: [
       {
-        id: "subscribe",
+        id: "adapters",
         title: "Subscribe once",
         text: "Use existing client and store instances. In React, pass the emitter from useTraceora() and return the cleanup from an effect. Choose only the subscriptions your app uses.",
         file: "subscriptions.ts",
@@ -228,7 +250,7 @@ export const preview: Topic[] = [
         "report",
         "Open a saved report",
         "Download traceora-report.json from your test artifacts or use a reviewed DevTools export. Adjust the path below. The server reads the selected file once at startup.",
-        "pnpm traceora mcp setup --client codex --report ./traceora-report.json",
+        "npx traceora mcp setup --client codex --report ./traceora-report.json",
         "Removing access cannot recall summaries already returned to a client. Treat IDs as potentially sensitive.",
       ),
       {
@@ -318,7 +340,7 @@ export const preview: Topic[] = [
         "remove",
         "Remove live registration",
         "Revoke existing readers in the collector with revoke-mcp. Confirm removal and restart the assistant.",
-        "pnpm traceora mcp remove --client codex",
+        "npx traceora mcp remove --client codex",
       ),
     ],
   },
@@ -327,15 +349,12 @@ export const preview: Topic[] = [
     group: "Reference",
     title: "Migration and rollback",
     summary:
-      "Evaluate the local preview alongside your existing npm installation. Keep a known-good lockfile and a sample report.",
+      "Upgrade from 0.5.2 one integration at a time. Keep a known-good lockfile and a sample report.",
     sections: [
       {
         id: "baseline",
         title: "Keep a baseline",
-        text:
-          "The stable guides cover v" +
-          published +
-          ". Use the example project in a separate checkout. Keep your existing provider and explicit trace calls when testing local packages. Standard mode works without a collector.",
+        text: "Record your installed versions and export a reviewed format 1 report. Upgrade all Traceora dependencies together. Keep explicit trace calls. Standard mode works without a collector.",
       },
       {
         id: "verify",
@@ -344,7 +363,7 @@ export const preview: Topic[] = [
       },
       {
         id: "rollback",
-        title: "Return to npm",
+        title: "Restore your previous version",
         text: "Revoke readers, remove any client registration, then quit the collector. Undo managed edits before restoring dependencies. Restore the original manifest and lockfile, reinstall with your package manager and restart the app.",
       },
     ],

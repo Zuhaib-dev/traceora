@@ -4,8 +4,8 @@ import assert from "node:assert/strict";
 import { mkdtempSync, rmSync, realpathSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { tmpdir } from "node:os";
-import { spawn, execFileSync } from "node:child_process";
-import { createInterface } from "node:readline";
+import { execFileSync } from "node:child_process";
+import { codexClient } from "./codex-client.mjs";
 test(
   "Codex app server discovers Traceora and calls a tool without a model turn",
   { timeout: 35000 },
@@ -77,38 +77,8 @@ test(
       { cwd, env },
     );
     assert.match(doctor.stdout, /Collector paired/);
-    const child = spawn("codex", ["app-server"], {
-      cwd,
-      env,
-      stdio: ["pipe", "pipe", "ignore"],
-    });
-    t.after(() => {
-      child.stdin.end();
-      child.kill();
-    });
-    let id = 0;
-    const pending = new Map();
-    createInterface({ input: child.stdout }).on("line", (line) => {
-      const reply = JSON.parse(line);
-      pending.get(reply.id)?.(reply);
-      pending.delete(reply.id);
-    });
-    const send = async (method, params) => {
-      const reply = await new Promise((resolve) => {
-        pending.set(++id, resolve);
-        child.stdin.write(JSON.stringify({ id, method, params }) + "\n");
-      });
-      if (reply.error) throw Error(reply.error.message);
-      return reply.result;
-    };
-    await send("initialize", {
-      clientInfo: { name: "traceora-test", version: "1" },
-      capabilities: { experimentalApi: true },
-    });
-    child.stdin.write('{"method":"initialized"}\n');
-    const { thread } = await send("thread/start", { cwd, ephemeral: true });
-    const server = "traceora-demo",
-      threadId = thread.id;
+    const { send, threadId } = await codexClient(t, cwd, env);
+    const server = "traceora-demo";
     const { data } = await send("mcpServerStatus/list", {
       threadId,
       serverName: server,

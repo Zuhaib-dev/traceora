@@ -23,8 +23,8 @@ export function Navigation() {
         onClick={() => setMenuOpen(false)}
         className={`${menuOpen ? "flex" : "hidden"} absolute left-5 right-5 top-16 flex-col gap-5 rounded-xl border border-border bg-card p-5 text-sm md:static md:flex md:flex-row md:items-center md:gap-8 md:border-0 md:bg-transparent md:p-0`}
       >
-        <a href="/docs/v1" className="text-primary hover:underline">
-          v1 preview
+        <a href="/docs/checkout" className="text-primary hover:underline">
+          MCP setup
         </a>
         <a
           href="#how"
@@ -280,9 +280,9 @@ export function Checkout() {
           </p>
           <a
             className="mt-7 inline-flex items-center gap-2 text-sm text-primary hover:underline"
-            href="/docs/v1"
+            href="/docs/checkout"
           >
-            Try this report with MCP · v1 preview <ArrowRight size={15} />
+            Try this report with MCP <ArrowRight size={15} />
           </a>
         </div>
         <div className="trace-sample">

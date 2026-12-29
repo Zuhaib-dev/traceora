@@ -1,6 +1,6 @@
 {
   "name": "@traceora/next",
-  "version": "0.5.2",
+  "version": "1.0.0",
   "description": "Next.js App Router diagnostics for React, Route Handlers, Server Actions and database timings in the Node.js runtime.",
   "author": {
     "name": "Zuhaib Rashid",

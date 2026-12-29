@@ -13,17 +13,17 @@
 
 A customer clicks **Checkout** and the UI shows an error. Open the trace to see the POST, the server work behind it, the HTTP 400 and the state change that followed. Traceora keeps this timeline local to your app.
 
-| Start here                                                 | What you’ll use                                                            |
-| ---------------------------------------------------------- | -------------------------------------------------------------------------- |
-| [Add Traceora to a React app](#install-from-npm)           | **npm v0.5.2** · A provider, a trace handle and the in-app panel           |
-| [Reproduce a failed checkout](#try-the-playground-locally) | **Local example** · Vite, React and Express with synthetic data            |
-| [Ask an assistant about a trace](#try-the-v1-preview)      | **v1 preview** · A reviewed report or a live session with read-only access |
+| Start here                                                 | What you’ll use                                                           |
+| ---------------------------------------------------------- | ------------------------------------------------------------------------- |
+| [Add Traceora to a React app](#install-from-npm)           | **v1.0.0** · A provider, a trace handle and the in-app panel              |
+| [Reproduce a failed checkout](#try-the-playground-locally) | **Local example** · Vite, React and Express with synthetic data           |
+| [Ask an assistant about a trace](#connect-an-assistant)    | **Local MCP** · A reviewed report or a live session with read-only access |
 
 ![Traceora DevTools showing a failed checkout, the server error and HTTP 400 in one timeline](./apps/web/public/traceora-devtools.png)
 
 ## Install from npm
 
-For an existing Vite project using React and React DOM 18 or 19, install the published packages.
+For an existing Vite project using React and React DOM 18 or 19, install the browser packages.
 
 ```bash
 npm install @traceora/core @traceora/react
@@ -89,12 +89,13 @@ pnpm --filter express-server dev
 
 In another terminal, run `pnpm --filter react-vite dev`. Open Vite’s local URL, open Traceora, then select **Checkout**. The example intentionally returns HTTP 400. Select **Network** and inspect the payment error in the timeline. Navigate to **Order history** and back to try session persistence.
 
-## Try the v1 preview
+## Connect an assistant
 
-Use a built checkout for these features. The CLI and MCP server are separate development packages. The seven npm packages below remain on v0.5.2.
+Install the CLI in a project with Node 22.13 or newer. It includes the read-only MCP server and a saved checkout report.
 
 ```sh
-pnpm traceora mcp setup
+npm install -D @traceora/cli
+npx traceora mcp setup
 ```
 
 Choose **codex** and **demo**, review the config path and confirm. Restart Codex and ask in a new conversation:
@@ -106,7 +107,7 @@ The sample records HTTP 400 at `evt_4`. You can check the answer against the [fi
 - [Pair a live session](./docs/phase-10.5.md) with a temporary grant. A cloud assistant may forward tool results to its provider.
 - [Compare automatic and explicit tracing](./docs/phase-2.md) across a click, fetch and navigation.
 - [Investigate repeated requests](./docs/phase-4.md) or [trace a TanStack Query mutation and store rollback](./docs/phase-7.md).
-- [Evaluate the preview and roll back](./docs/migration.md) without changing your production deployment.
+- [Migrate to v1 or roll back](./docs/migration.md) without changing your production deployment.
 
 ## Packages
 
@@ -119,6 +120,8 @@ The sample records HTTP 400 at `evt_4`. You can check the answer against the [fi
 | [`@traceora/node`](./packages/node/README.md)               | Collect events across async calls and measure Prisma or Mongoose operations inside a request.             | [Docs](https://traceora-web.vercel.app/docs/node) · [npm](https://www.npmjs.com/package/@traceora/node)               |
 | [`@traceora/next`](./packages/next/README.md)               | Connect App Router navigation, Route Handlers and server work using the Node.js runtime.                  | [Docs](https://traceora-web.vercel.app/docs/next) · [npm](https://www.npmjs.com/package/@traceora/next)               |
 | [`@traceora/playwright`](./packages/playwright/README.md)   | Attach a JSON timeline to unexpected Playwright results and reopen the report in Traceora DevTools.       | [Docs](https://traceora-web.vercel.app/docs/playwright) · [npm](https://www.npmjs.com/package/@traceora/playwright)   |
+| [`@traceora/cli`](./tools/cli/README.md)                    | Configure instrumentation, register an assistant and diagnose setup.                                      | [Docs](https://traceora-web.vercel.app/docs/cli) · [npm](https://www.npmjs.com/package/@traceora/cli)                 |
+| [`@traceora/mcp`](./tools/mcp/README.md)                    | Read a report or paired session over stdio.                                                               | [Docs](https://traceora-web.vercel.app/docs/mcp) · [npm](https://www.npmjs.com/package/@traceora/mcp)                 |
 
 ## Debugging workflows
 

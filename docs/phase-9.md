@@ -1,6 +1,6 @@
 # Phase 9 · Local onboarding CLI
 
-Use Node 22+ from a built Traceora development checkout. These commands run local scripts. The published 0.5.2 packages do not include the CLI. No assistant settings, package manifests, lockfiles or remote tools are changed.
+Use Node 22.13+ from a built Traceora checkout. In an installed app use `npx traceora`. For mixed applications select `--framework react`, `--framework express` or `--framework next`. These commands run local scripts. The published 0.5.2 packages do not include the CLI. No assistant settings, package manifests, lockfiles or remote tools are changed.
 
 ## Try the existing playground
 

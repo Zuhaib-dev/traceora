@@ -1,6 +1,6 @@
 {
   "name": "@traceora/core",
-  "version": "0.5.2",
+  "version": "1.0.0",
   "description": "Local-first JavaScript diagnostics for fetch, XHR, state changes, errors, Web Vitals and OpenTelemetry span conversion.",
   "author": {
     "name": "Zuhaib Rashid",

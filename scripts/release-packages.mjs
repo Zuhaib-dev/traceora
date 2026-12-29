@@ -1,4 +1,4 @@
-import { readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 const read = (path) => JSON.parse(readFileSync(path, "utf8"));
@@ -21,5 +21,17 @@ export function releasePackages(root = process.cwd()) {
         "Check release name and version in packages/" + pkg.directory,
       );
   }
-  return { version, packages };
+  const tools = existsSync(join(root, "tools"))
+    ? ["mcp", "cli"].map((directory) => {
+        const pkg = read(join(root, "tools", directory, "package.json"));
+        if (
+          pkg.private ||
+          pkg.version !== version ||
+          pkg.name !== "@traceora/" + directory
+        )
+          throw Error("Check release name and version in tools/" + directory);
+        return { ...pkg, directory };
+      })
+    : [];
+  return { version, packages, tools, all: [...packages, ...tools] };
 }

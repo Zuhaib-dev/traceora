@@ -6,7 +6,7 @@ Jump from a local error frame to its source file and record named React componen
 
 [Package guide](https://traceora-web.vercel.app/docs/vite-plugin) · [GitHub](https://github.com/zuhaib-dev/traceora/tree/main/packages/vite-plugin) · [Report an issue](https://github.com/zuhaib-dev/traceora/issues)
 
-**npm v0.5.2** · [Install](#install-from-npm) · [Configure Vite](#configure-vite) · [Open in editor](#open-in-editor) · [Verify setup](#verify-setup)
+**v1.0.0** · [Install](#install-from-npm) · [Configure Vite](#configure-vite) · [Open in editor](#open-in-editor) · [Verify setup](#verify-setup)
 
 ## Install from npm
 
@@ -55,6 +55,10 @@ Use useComponentTrace manually for unsupported component shapes. If a component 
 The picker supports `code`, `code-insiders`, `codium`, `cursor`, `antigravity-ide`, `windsurf`, `zed`, `webstorm`, `idea` and `subl`. Use the executable alone for `TRACEORA_EDITOR`. Custom commands receive `--goto file:line:column`.
 
 If a file fails to open, check that the frame points inside the Vite project and that the CLI works in the same terminal. Restart Vite after changing environment variables. The plugin runs during development serve only. See the [React provider setup](https://traceora-web.vercel.app/docs/react).
+
+## Using v1
+
+For live assistant access, configure the plugin’s `collector` with `collectorBridge` from `@traceora/node`. Bind Vite to loopback and use the exact origin and port. Follow the [bridge example](https://traceora-web.vercel.app/docs/mcp#bridge) before pairing.
 
 ## Verify setup
 

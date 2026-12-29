@@ -9,6 +9,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { releasePackages } from "./release-packages.mjs";
 import assert from "node:assert/strict";
 const cwd = realpathSync(mkdtempSync(join(tmpdir(), "tr-packed-")));
 try {
@@ -21,11 +22,16 @@ try {
     "--pack-destination",
     cwd,
   ]);
+  const { version, tools } = releasePackages();
   const dependencies = {};
   for (const file of readdirSync(cwd).filter((f) => f.endsWith(".tgz"))) {
     const manifest = JSON.parse(
       execFileSync("tar", ["-xOf", file, "package/package.json"], { cwd }),
     );
+    assert.ok(tools.some((t) => t.name === manifest.name));
+    assert.equal(manifest.version, version);
+    if (manifest.name === "@traceora/cli")
+      assert.equal(manifest.dependencies["@traceora/mcp"], version);
     assert.doesNotMatch(JSON.stringify(manifest), /workspace:/);
     const names = execFileSync("tar", ["-tf", file], { cwd, encoding: "utf8" })
       .trim()
@@ -42,6 +48,9 @@ try {
         join("tools", manifest.name.split("/")[1], "README.md"),
         "utf8",
       ),
+    );
+    assert.ok(
+      markdown.includes("v" + version) && markdown.includes(manifest.homepage),
     );
     assert.ok(markdown.startsWith("# " + manifest.name));
     dependencies[manifest.name] = "file:./" + file;

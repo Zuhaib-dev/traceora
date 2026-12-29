@@ -1,6 +1,6 @@
 # Phase 5 · DevTools workspace
 
-This guide describes the local v1 development branch. The published 0.5.2 packages and report format are unchanged.
+Traceora v1.0.0 can open format 1 reports saved by v0.5.2.
 
 ## Inspect a failed request
 

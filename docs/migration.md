@@ -1,6 +1,13 @@
-# Evaluate v1 alongside v0.5.2
+# Upgrade to Traceora v1.0.0
 
-The v1 preview lives in the workspace. Keep existing npm applications on the published packages while testing. There is no npm upgrade step in this guide.
+Keep your previous lockfile and a reviewed format 1 report. Upgrade the packages already used in each app together. For a React client with Vite, run the following in the app directory.
+
+```sh
+npm install @traceora/core@1.0.0 @traceora/react@1.0.0
+npm install -D @traceora/vite-plugin@1.0.0
+```
+
+The CLI and MCP server are optional. Keep explicit trace calls and enable automatic tracing only after verifying the existing workflow.
 
 ## Save a baseline
 
@@ -10,7 +17,7 @@ The v1 preview lives in the workspace. Keep existing npm applications on the pub
 
 ## Check each change independently
 
-| Area             | Baseline                                            | Preview check                                                                                                                     |
+| Area             | Baseline                                            | v1 check                                                                                                                          |
 | ---------------- | --------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
 | Request identity | Keep explicit `trace.fetch` calls.                  | Compare **Checkout** with **Auto checkout**. Enable `autoTrace` only when ready. Retain explicit handles across async boundaries. |
 | History          | Keep a unique `storageKey` per app.                 | Navigate and return. At most 200 recent summaries are restored per tab. Imported reports stay separate.                           |
@@ -25,6 +32,6 @@ Stop the evaluation if another project’s events appear, unrelated work is attr
 ## Roll back
 
 1. Enter `revoke-mcp` and then `quit` in the collector. Stop the assistant if it has a report open.
-2. Remove the registration from the original directory before moving the checkout. For example, run `pnpm traceora mcp remove --client codex --demo`, review and confirm. Omit `--demo` for a live reader or repeat the original `--report` path. Restart the client.
-3. If you applied a managed source edit, preview `pnpm traceora rollback ../my-app` and review it before repeating with `--apply`. Remove any manually added subscriptions, bridge and producer separately.
+2. Remove the registration from the original directory before moving the checkout. For example, run `npx traceora mcp remove --client codex --demo`, review and confirm. Omit `--demo` for a live reader or repeat the original `--report` path. Restart the client.
+3. If you applied a managed source edit, preview `npx traceora rollback` and review it before repeating with `--apply`. Remove any manually added subscriptions, bridge and producer separately.
 4. Restore the previous manifest and lockfile if changed. Reinstall with the original package manager, restart the app and repeat both baseline requests. A standalone playground trial requires no changes to your existing app.

@@ -56,10 +56,16 @@ function fixture(t, [kind, file, source, example, pkg], missing = false) {
     join(root, "node_modules"),
     "dir",
   );
-  function run(command, apply = false, code = 0) {
+  function run(command, apply = false, code = 0, ...args) {
     const result = spawnSync(
       process.execPath,
-      ["scripts/traceora.mjs", command, root, ...(apply ? ["--apply"] : [])],
+      [
+        "scripts/traceora.mjs",
+        command,
+        root,
+        ...args,
+        ...(apply ? ["--apply"] : []),
+      ],
       { encoding: "utf8" },
     );
     assert.equal(result.status, code, result.stderr + result.stdout);
@@ -67,6 +73,21 @@ function fixture(t, [kind, file, source, example, pkg], missing = false) {
   }
   return { entry, root, run, read: () => readFileSync(entry, "utf8") };
 }
+test("mixed dependencies require an explicit declared framework", (t) => {
+  const { root, run, read } = fixture(t, apps[0]);
+  const path = join(root, "package.json");
+  const manifest = JSON.parse(readFileSync(path, "utf8"));
+  manifest.dependencies.express = "*";
+  writeFileSync(path, JSON.stringify(manifest));
+  const original = read();
+  assert.match(run("init", true, 1), /--framework/);
+  assert.match(run("init", true, 1, "--framework", "next"), /--framework/);
+  assert.equal(read(), original);
+  run("init", true, 0, "--framework", "react");
+  assert.match(read(), /TraceoraProvider/);
+  run("rollback", true, 0, "--framework", "react");
+  assert.equal(read(), original);
+});
 for (const app of apps)
   test(
     app[0] +

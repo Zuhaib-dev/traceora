@@ -1,7 +1,7 @@
 import { ArrowRight, GitBranch, Hexagon, X } from "lucide-react";
 import { Navigation, Setup, WatchDemo, Checkout } from "./HomeControls";
 import { pageMetadata } from "./metadata";
-import { site, published, repo } from "./docs/releases";
+import { site, releaseVersion, repo } from "./docs/releases";
 import { catalog } from "./docs/catalog";
 
 const description =
@@ -18,7 +18,7 @@ const software = {
   url: site,
   operatingSystem: "Cross-platform",
   applicationCategory: "DeveloperApplication",
-  softwareVersion: published,
+  softwareVersion: releaseVersion,
   author: {
     "@type": "Person",
     name: "Zuhaib Rashid",
@@ -52,7 +52,7 @@ export default function Page() {
     "npm install " +
     topics[0].sections[0].install +
     "\nnpm install -D @traceora/vite-plugin@" +
-    published;
+    releaseVersion;
   return (
     <main className="min-h-screen overflow-hidden bg-background text-foreground">
       <script
@@ -69,7 +69,7 @@ export default function Page() {
         <div className="min-w-0">
           <div className="mb-7 inline-flex items-center gap-2 rounded-full border border-primary/25 bg-primary/8 px-3 py-1.5 text-[10px] sm:text-[11px] font-medium uppercase tracking-[0.1em] text-primary">
             <span className="size-1.5 rounded-full bg-primary" />
-            Traceora v{published} · React + Node.js
+            Traceora v{releaseVersion} · React + Node.js
           </div>
           <h1 className="max-w-4xl text-balance text-[clamp(2.3rem,9vw,3.2rem)] font-medium leading-[1.01] tracking-[-0.055em] sm:text-7xl lg:text-[clamp(3rem,4.8vw,4.1rem)]">
             Follow a React click
@@ -108,7 +108,8 @@ export default function Page() {
           <figcaption className="mt-4 flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
             <span>Playground · HTTP 400 on checkout</span>
             <a className="text-primary hover:underline" href="/docs/devtools">
-              DevTools v{published} <ArrowRight className="inline size-3" />
+              DevTools v{releaseVersion}{" "}
+              <ArrowRight className="inline size-3" />
             </a>
           </figcaption>
         </figure>

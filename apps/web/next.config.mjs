@@ -10,6 +10,16 @@ const nextConfig = {
       }))
       .concat([
         {
+          source: "/docs/v1",
+          destination: "/docs/checkout",
+          permanent: true,
+        },
+        {
+          source: "/docs/v1/:path+",
+          destination: "/docs/:path+",
+          permanent: true,
+        },
+        {
           source: "/docs/preview/:path*",
           destination: "/docs/:path*",
           permanent: true,

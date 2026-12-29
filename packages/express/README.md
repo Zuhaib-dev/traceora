@@ -6,7 +6,7 @@ Trace one browser request through Express. Events recorded before the response h
 
 [Package guide](https://traceora-web.vercel.app/docs/express) · [GitHub](https://github.com/zuhaib-dev/traceora/tree/main/packages/express) · [Report an issue](https://github.com/zuhaib-dev/traceora/issues)
 
-**npm v0.5.2** · [Install](#install-from-npm) · [Register middleware before routes](#register-middleware-before-routes) · [Verify the round trip](#verify-the-round-trip) · [Verify setup](#verify-setup)
+**v1.0.0** · [Install](#install-from-npm) · [Register middleware before routes](#register-middleware-before-routes) · [Verify the round trip](#verify-the-round-trip) · [Verify setup](#verify-setup)
 
 ## Install from npm
 
@@ -77,6 +77,10 @@ Run the server with NODE_ENV=development. Call /api/users with trace.fetch from 
 For a dedicated test server, pass `traceora({ enabled: true, allowedOrigins: ["http://localhost:5173"] })`. Origin checks apply when an Origin header is present. Keep this behind your own access controls.
 
 Call `getTraceoraContext()` to read the current request context. Calls to `emitTraceEvent` outside a trace have no effect. For database timings, use the re-exported `traceoraPrismaExtension` or `traceoraMongoosePlugin`. See the [database setup](https://traceora-web.vercel.app/docs/node) and [React client](https://traceora-web.vercel.app/docs/react).
+
+## Using v1
+
+To capture work that finishes after headers, pass a development-only `producer` from `createNodeProducer(projectDirectory)` to the middleware. Enable `propagateRequestId` on the paired browser. See [live MCP](https://traceora-web.vercel.app/docs/mcp) for pairing.
 
 ## Verify setup
 

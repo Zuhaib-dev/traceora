@@ -18,18 +18,22 @@ import type { Edition } from "./releases";
 export function Versions({
   current,
   edition,
-  previewLink,
+  previousLink,
+  previousVersion,
+  sharedAnchors,
   stableLink,
   archiveLink,
-  published,
+  releaseVersion,
   archiveVersion,
 }: {
   current: string;
   edition: Edition;
-  previewLink: string;
+  previousLink: string;
+  previousVersion: string;
+  sharedAnchors: string[];
   stableLink: string;
   archiveLink: string;
-  published: string;
+  releaseVersion: string;
   archiveVersion: string;
 }) {
   const ref = useRef<HTMLDetailsElement>(null);
@@ -70,7 +74,7 @@ export function Versions({
     >
       <summary aria-label={"Select version, v" + current}>
         v{current}
-        {edition === "archived" ? " archived" : ""}
+        {edition !== "stable" ? " archived" : ""}
         <ChevronDown size={13} />
       </summary>
       <div
@@ -80,21 +84,31 @@ export function Versions({
       >
         <Link
           prefetch={false}
-          href={stableLink + (edition === "preview" ? "" : anchor)}
+          href={
+            stableLink + (sharedAnchors.includes(anchor.slice(1)) ? anchor : "")
+          }
           aria-current={edition === "stable" ? "page" : undefined}
         >
-          v{published} · npm {edition === "stable" && <Check size={15} />}
+          v{releaseVersion} · current{" "}
+          {edition === "stable" && <Check size={15} />}
         </Link>
         <Link
           prefetch={false}
-          href={previewLink}
-          aria-current={edition === "preview" ? "page" : undefined}
+          href={
+            previousLink +
+            (sharedAnchors.includes(anchor.slice(1)) ? anchor : "")
+          }
+          aria-current={edition === "previous" ? "page" : undefined}
         >
-          v1.0 · preview {edition === "preview" && <Check size={15} />}
+          v{previousVersion} · previous{" "}
+          {edition === "previous" && <Check size={15} />}
         </Link>
         <Link
           prefetch={false}
-          href={archiveLink + (edition === "preview" ? "" : anchor)}
+          href={
+            archiveLink +
+            (sharedAnchors.includes(anchor.slice(1)) ? anchor : "")
+          }
           aria-current={edition === "archived" ? "page" : undefined}
         >
           v{archiveVersion} · archived{" "}
@@ -259,8 +273,8 @@ export function Search({ edition }: { edition: Edition }) {
                 results.length ? "result-" + selected : undefined
               }
               placeholder={
-                edition === "preview"
-                  ? "Search the v1 preview"
+                edition === "previous"
+                  ? "Search v0.5.2 guides"
                   : "Search guides and APIs"
               }
               value={query}

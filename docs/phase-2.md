@@ -1,4 +1,4 @@
-# Automatic tracing in local v1 development
+# Automatic tracing in Traceora v1.0.0
 
 Set `autoTrace: true` in the React provider config or pass it to an enabled `createTraceRuntime`. Leave it off to keep the 0.5.2 interaction model. In the Vite playground, compare **Checkout** (explicit) with **Auto checkout** (ordinary fetch). The legacy route omits automatic tracing.
 

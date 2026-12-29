@@ -57,7 +57,7 @@ traceora/
 │   ├── express/        # Express middleware adapter
 │   ├── playwright/     # Browser report attachments
 │   └── node/           # Shared backend primitives
-├── tools/              # CLI setup and read-only MCP server previews
+├── tools/              # CLI setup and read-only MCP server
 ├── examples/
 │   ├── react-vite/     # React + Vite playground
 │   └── express-server/ # Express test server
@@ -89,7 +89,7 @@ traceora/
 ### Test the affected workflow
 
 - For the CLI or collector, run `pnpm test:cli`, `pnpm test:mcp` and `pnpm check:tools` after building. With Codex installed, `pnpm test:codex` uses a temporary home and no model turn.
-- For the website, install Chromium with `pnpm exec playwright install chromium`, build the web app, then run `pnpm test:web`. Check search, copy actions and mobile navigation in all three editions.
+- For the website, install Chromium with `pnpm exec playwright install chromium`, build the web app, then run `pnpm test:web`. Check search, copy actions and mobile navigation in v1 and both archived editions.
 - For release changes, follow the [release checks](./docs/phase-10.md) and [migration guide](./docs/migration.md). Keep the npm version marker tied to the registry. Never commit generated client settings, real traces or reader credentials.
 
 ### Tips

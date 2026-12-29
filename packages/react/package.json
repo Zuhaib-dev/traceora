@@ -1,6 +1,6 @@
 {
   "name": "@traceora/react",
-  "version": "0.5.2",
+  "version": "1.0.0",
   "description": "React DevTools overlay for debugging renders, state changes, network requests and errors in a persistent local trace timeline.",
   "author": {
     "name": "Zuhaib Rashid",

@@ -17,6 +17,8 @@ For maintainers, the [v1.0 Phase 0 plan](./v1-phase-0.md) covers proposed archit
 | Collect events across async calls and measure Prisma or Mongoose operations inside a request.             | [@traceora/node](../packages/node/README.md)               | [Node.js](https://traceora-web.vercel.app/docs/node)            |
 | Connect App Router navigation, Route Handlers and server work using the Node.js runtime.                  | [@traceora/next](../packages/next/README.md)               | [Next.js](https://traceora-web.vercel.app/docs/next)            |
 | Attach a JSON timeline to unexpected Playwright results and reopen the report in Traceora DevTools.       | [@traceora/playwright](../packages/playwright/README.md)   | [Playwright](https://traceora-web.vercel.app/docs/playwright)   |
+| Set up instrumentation and assistant connections.                                                         | [`@traceora/cli`](../tools/cli/README.md)                  | [CLI](https://traceora-web.vercel.app/docs/cli)                 |
+| Inspect read-only traces from an assistant.                                                               | [`@traceora/mcp`](../tools/mcp/README.md)                  | [MCP](https://traceora-web.vercel.app/docs/mcp)                 |
 
 ## How a click reaches the server
 
@@ -40,10 +42,10 @@ pnpm build
 pnpm --filter @traceora/web dev
 ```
 
-- [Migration and rollback](./migration.md) covers moving between the npm baseline and the local preview.
-- Edit [preview.ts](../apps/web/app/docs/preview.ts) for the local v1 guides at `/docs/v1`. Only the stable edition belongs in the sitemap.
+- [Migration and rollback](./migration.md) covers upgrading to v1.0.0 from 0.5.2.
+- Edit [workflows.ts](../apps/web/app/docs/workflows.ts) for the v1 guides at `/docs`. Only the stable edition belongs in the sitemap.
 - Edit [catalog.ts](../apps/web/app/docs/catalog.ts) for page titles, copy, snippets and guide order. The same catalog generates navigation, the on-demand search indexes and public sitemap entries.
-- Check the current guides at /docs and archived guides at /docs/0.5.0. After publishing all seven packages, run `pnpm sync:release` from the repository root. Commit the verified version in [published.json](../apps/web/app/docs/published.json) and deploy the website.
+- Check the current guides at /docs and archived guides at /docs/0.5.2 and /docs/0.5.0. After publishing all nine packages, run `pnpm sync:release` from the repository root. Commit the verified version in [published.json](../apps/web/app/docs/published.json) and deploy the website.
 - When adding a package, update the release list, the package guide, its npm homepage and the [root package table](../README.md#packages).
 - Run the production checks below. Chromium is needed for browser tests.
 

@@ -6,7 +6,7 @@ Save the app timeline when a browser test fails, then reopen the JSON alongside 
 
 [Package guide](https://traceora-web.vercel.app/docs/playwright) · [GitHub](https://github.com/zuhaib-dev/traceora/tree/main/packages/playwright) · [Report an issue](https://github.com/zuhaib-dev/traceora/issues)
 
-**npm v0.5.2** · [Install](#install-from-npm) · [Capture a failed test](#capture-a-failed-test) · [Attachment behavior](#attachment-behavior) · [Verify setup](#verify-setup)
+**v1.0.0** · [Install](#install-from-npm) · [Capture a failed test](#capture-a-failed-test) · [Attachment behavior](#attachment-behavior) · [Verify setup](#verify-setup)
 
 ## Install from npm
 
@@ -47,6 +47,10 @@ Temporarily set onlyOnFailure to false, visit the instrumented app and run a tes
 | `maxEvents`     | `1000`  | Keep the latest events per page, up to 5,000 within the report size limit. |
 
 The helper resolves to `true` when at least one report was attached. If none appear, check the [browser provider](https://traceora-web.vercel.app/docs/react) is enabled, interactions have run and pages are open. The helper reads the live browser buffer. Keep artifacts private and [review the JSON](https://traceora-web.vercel.app/docs/reports) before sharing.
+
+## Using v1
+
+Download a reviewed JSON attachment to your project. With `@traceora/cli` installed, run `npx traceora mcp setup --client codex --report ./traceora-report.json`. Restart the client and ask for `traceora_issues`. See [report permissions](https://traceora-web.vercel.app/docs/reports#report).
 
 ## Verify setup
 

@@ -32,7 +32,7 @@ import { catalog, type Topic } from "./catalog";
 import {
   type Edition,
   versionLabel,
-  published,
+  releaseVersion,
   archiveVersion,
   repo,
   site,
@@ -73,7 +73,7 @@ export function guideMetadata(slug: string, edition: Edition) {
     url(slug, edition),
     name +
       " | Traceora Docs v" +
-      (versionLabel[edition] + (edition === "archived" ? " Archive" : "")),
+      (versionLabel[edition] + (edition !== "stable" ? " Archive" : "")),
     topic.summary,
     edition !== "stable",
   );
@@ -122,9 +122,8 @@ export function Guide({ slug, edition }: { slug: string; edition: Edition }) {
   if (!topic) notFound();
   const nav = <Navigation {...{ topics, slug, edition }} />;
   const current = versionLabel[edition];
-  const isPreview = edition === "preview";
-  const stableSlug =
-    isPreview && !catalog().some((t) => t.slug === slug) ? "" : slug;
+  const older = catalog("previous").find((t) => t.slug === slug);
+  const olderSlug = older?.slug ?? "";
   const structured = {
     "@context": "https://schema.org",
     "@type": "TechArticle",
@@ -142,9 +141,14 @@ export function Guide({ slug, edition }: { slug: string; edition: Edition }) {
   const npm =
     topic.group === "Packages"
       ? slug
-      : !slug || slug === "devtools"
-        ? "react"
-        : "core";
+      : ((
+          {
+            "": "react",
+            devtools: "react",
+            checkout: "cli",
+            tools: "mcp",
+          } as Record<string, string>
+        )[slug] ?? "core");
   return (
     <div className="docs">
       <script
@@ -167,13 +171,16 @@ export function Guide({ slug, edition }: { slug: string; edition: Edition }) {
           <Versions
             current={current}
             edition={edition}
-            stableLink={url(stableSlug)}
-            previewLink={url(
-              catalog("preview").some((t) => t.slug === slug) ? slug : "",
-              "preview",
-            )}
-            archiveLink={url(stableSlug, "archived")}
-            published={published}
+            stableLink={url(slug)}
+            previousLink={url(olderSlug, "previous")}
+            previousVersion={versionLabel.previous}
+            sharedAnchors={
+              older?.sections
+                .filter((s) => topic.sections.some((t) => s.id === t.id))
+                .map((s) => s.id) ?? []
+            }
+            archiveLink={url(olderSlug, "archived")}
+            releaseVersion={releaseVersion}
             archiveVersion={archiveVersion}
           />
           <Search key={current} edition={edition} />
@@ -198,40 +205,27 @@ export function Guide({ slug, edition }: { slug: string; edition: Edition }) {
           </div>
           <h1>{topic.title}</h1>
           <p className="docs-lede">{topic.summary}</p>
-          {isPreview && (
-            <div className="docs-note">
-              <Info size={17} />
-              <span>
-                Local v1 preview · Run these examples from a built checkout.{" "}
-                <a href={repo}>Get the source</a> or{" "}
-                <Link prefetch={false} href={url(stableSlug)}>
-                  read v{published} docs
-                </Link>
-              </span>
-            </div>
-          )}
           {edition === "stable" && (!slug || slug === "releases") && (
             <p className="docs-also">
-              Exploring v1?{" "}
-              <Link prefetch={false} href="/docs/v1">
-                Try the local MCP demo <ArrowRight size={14} />
+              <Link prefetch={false} href="/docs/checkout">
+                Debug a checkout with MCP <ArrowRight size={14} />
               </Link>
             </p>
           )}
-          {edition === "archived" && (
+          {edition !== "stable" && (
             <div className="docs-note">
               <Info size={17} />
               <span>
                 Archived instructions for v{current}. For the current release,
                 see the{" "}
                 <Link prefetch={false} href={url(slug)}>
-                  v{published} guide
+                  v{releaseVersion} guide
                 </Link>
                 .
               </span>
             </div>
           )}
-          {!slug && !isPreview && (
+          {!slug && (
             <p className="docs-also">
               Using{" "}
               <Link prefetch={false} href={url("next", edition)}>
@@ -275,18 +269,16 @@ export function Guide({ slug, edition }: { slug: string; edition: Edition }) {
                   alt="Network view showing a checkout HTTP 400 error and the server event that preceded it"
                 />
               )}
-              {!isPreview &&
-                s.id === "verify" &&
-                (!slug || slug === "react") && (
-                  <div className="doc-pkgs">
-                    <Link prefetch={false} href={url("express", edition)}>
-                      Connect Express <ArrowRight size={14} />
-                    </Link>
-                    <Link prefetch={false} href={url("next", edition)}>
-                      Connect Next.js <ArrowRight size={14} />
-                    </Link>
-                  </div>
-                )}
+              {s.id === "verify" && (!slug || slug === "react") && (
+                <div className="doc-pkgs">
+                  <Link prefetch={false} href={url("express", edition)}>
+                    Connect Express <ArrowRight size={14} />
+                  </Link>
+                  <Link prefetch={false} href={url("next", edition)}>
+                    Connect Next.js <ArrowRight size={14} />
+                  </Link>
+                </div>
+              )}
               {s.install && <Install packages={s.install} dev={s.dev} />}
               {s.code && (
                 <div className="snippet">
@@ -389,26 +381,20 @@ export function Guide({ slug, edition }: { slug: string; edition: Edition }) {
             sections={topic.sections.map(({ id, title }) => ({ id, title }))}
           />
           <div className="resources">
-            {isPreview ? (
-              <a href={repo + "/tree/main/docs"}>
-                <BookOpen size={15} />
-                Workspace guides
-              </a>
-            ) : (
-              <>
-                {" "}
-                <a href={"https://www.npmjs.com/package/@traceora/" + npm}>
-                  <Box size={15} />
-                  View on npm
-                  <ArrowUpRight size={13} />
-                </a>
-                <a href={repo + "/tree/main/packages/" + npm}>
-                  <CircuitBoard size={15} />
-                  Package source
-                  <ArrowUpRight size={13} />
-                </a>
-              </>
-            )}
+            <a href={"https://www.npmjs.com/package/@traceora/" + npm}>
+              <Box size={15} /> View on npm <ArrowUpRight size={13} />
+            </a>
+            <a
+              href={
+                repo +
+                "/tree/main/" +
+                (["mcp", "cli"].includes(npm) ? "tools/" : "packages/") +
+                npm
+              }
+            >
+              <CircuitBoard size={15} /> Package source{" "}
+              <ArrowUpRight size={13} />
+            </a>
             <Link prefetch={false} href={url("releases", edition)}>
               <History size={15} />
               Version guide

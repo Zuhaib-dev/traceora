@@ -1,5 +1,10 @@
-import { preview } from "./preview";
-import { type Edition, published, archiveVersion, packages } from "./releases";
+import { workflows } from "./workflows";
+import {
+  type Edition,
+  releaseVersion,
+  versionLabel,
+  packages,
+} from "./releases";
 
 export interface Section {
   id: string;
@@ -21,10 +26,9 @@ export interface Topic {
 }
 
 export function catalog(edition: Edition = "stable"): Topic[] {
-  if (edition === "preview") return preview;
   const archived = edition === "archived";
   const current = !archived;
-  const version = archived ? archiveVersion : published;
+  const version = versionLabel[edition];
   function install(names: string[], text: string, dev = false): Section {
     return {
       id: "install",
@@ -157,7 +161,7 @@ export function LoadUsers() {
     ["core", "react"],
     "Start with a Vite app running React and React DOM 18 or 19. Install both packages from the app directory.",
   );
-  return [
+  const topics: Topic[] = [
     {
       slug: "",
       group: "Getting started",
@@ -815,14 +819,24 @@ export function observe(emitter: EventEmitter) {
           title: "Package versions",
           text:
             "The current npm guides cover v" +
-            published +
-            ". Use the version menu to switch between npm, the local v1 preview and archived instructions.",
-          rows: packages.map((p) => [p.name, "v" + version]),
+            releaseVersion +
+            ". Use the version menu to switch between v1 and earlier releases.",
+          rows: packages
+            .filter(
+              (p) => edition === "stable" || !["cli", "mcp"].includes(p.slug),
+            )
+            .map((p) => [p.name, "v" + version]),
         },
         {
           id: "changes",
-          title: "Changes introduced in v0.5.1",
-          text: "The React panel moves outside the profiled tree and restores session history. Vite adds editor detection. Browser requests respect tracing origins, and server adapters default to development only. The Playwright helper accepts multiple tabs.",
+          title:
+            edition === "stable"
+              ? "What changed in v1.0.0"
+              : "Changes introduced in v0.5.1",
+          text:
+            edition === "stable"
+              ? "Trace synchronous actions automatically, inspect network and store activity and use a paired collector for late server work. The CLI registers assistants and the MCP server exposes eight read-only tools. Existing explicit traces and format 1 reports remain supported."
+              : "The React panel moves outside the profiled tree and restores session history. Vite adds editor detection. Browser requests respect tracing origins, and server adapters default to development only. The Playwright helper accepts multiple tabs.",
           note: "When upgrading, keep a stable provider above the router. Pick a project storageKey. On dedicated test servers, enable the adapters explicitly. Keep request capture disabled unless needed.",
         },
         {
@@ -835,4 +849,36 @@ export function observe(emitter: EventEmitter) {
       ],
     },
   ];
+
+  if (edition !== "stable") return topics;
+  for (const guide of workflows) {
+    const existing = topics.find((t) => t.slug === guide.slug);
+    if (existing) {
+      existing.sections.push(...guide.sections);
+      continue;
+    }
+    if (guide.slug === "cli" || guide.slug === "mcp") {
+      const cli = guide.slug === "cli";
+      topics.splice(
+        topics.findIndex((t) => t.group === "Guides"),
+        0,
+        {
+          ...guide,
+          group: "Packages",
+          sections: [
+            install(
+              cli ? ["cli"] : ["cli", "mcp"],
+              cli
+                ? "Install in your application with Node 22.13+. The CLI includes the MCP runtime."
+                : "Use Node 22.13+. Install both for direct access to the server binaries and guided setup.",
+              true,
+            ),
+            ...guide.sections,
+          ],
+        },
+      );
+    } else if (guide.slug === "checkout") topics.splice(2, 0, guide);
+    else topics.push(guide);
+  }
+  return topics;
 }

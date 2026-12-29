@@ -63,7 +63,7 @@ async function snapshot() {
   const revision = digest([session, generation, dropped, events]);
   return { events, session, generation, dropped, revision };
 }
-const server = new McpServer({ name: "traceora", version: "1.0.0-dev" });
+const server = new McpServer({ name: "traceora", version: "1.0.0" });
 const id = z.string().regex(/^[\w.-]{1,128}$/);
 const common = { session: id.optional(), revision: id.optional() };
 const paging = {

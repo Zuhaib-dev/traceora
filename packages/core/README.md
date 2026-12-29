@@ -6,7 +6,7 @@ A filter changes but the request log has no context. Start a trace for the inter
 
 [Package guide](https://traceora-web.vercel.app/docs/core) · [GitHub](https://github.com/zuhaib-dev/traceora/tree/main/packages/core) · [Report an issue](https://github.com/zuhaib-dev/traceora/issues)
 
-**npm v0.5.2** · [Install](#install-from-npm) · [Create an event store](#create-an-event-store) · [Event API](#event-api) · [Verify setup](#verify-setup)
+**v1.0.0** · [Install](#install-from-npm) · [Create an event store](#create-an-event-store) · [Event API](#event-api) · [Verify setup](#verify-setup)
 
 ## Install from npm
 
@@ -110,6 +110,10 @@ export function snapshot(emitter: EventEmitter) {
 - [Select state snapshots](https://traceora-web.vercel.app/docs/state) with `instrumentStore` and omit sensitive paths.
 - Use `analyzeTracePerformance` to find slow events, then [convert events to OpenTelemetry spans](https://traceora-web.vercel.app/docs/performance).
 - [Review JSON reports](https://traceora-web.vercel.app/docs/reports) before sharing. Imports accept version 1 of the report format, up to 2 MiB and 5,000 events.
+
+## Using v1
+
+Use `instrumentQueryClient`, `instrumentZustand` or `instrumentReduxToolkit` with your existing instance and emitter. Dispose each subscription on teardown. See the [adapter examples](https://traceora-web.vercel.app/docs/state#adapters) for lifecycle and privacy details.
 
 ## Verify setup
 

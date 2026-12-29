@@ -1,6 +1,6 @@
 {
   "name": "@traceora/mcp",
-  "version": "1.0.0-dev.0",
+  "version": "1.0.0",
   "description": "Read-only local MCP server and collector for Traceora",
   "license": "MIT",
   "type": "module",
@@ -46,5 +46,14 @@
     "esbuild": "0.27.7",
     "@traceora/core": "workspace:*",
     "@traceora/node": "workspace:*"
+  },
+  "homepage": "https://traceora-web.vercel.app/docs/mcp",
+  "bugs": {
+    "url": "https://github.com/zuhaib-dev/traceora/issues"
+  },
+  "author": {
+    "name": "Zuhaib Rashid",
+    "url": "https://zuhaibrashid.com",
+    "email": "zuhaibrashid01@gmail.com"
   }
 }

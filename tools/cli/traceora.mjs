@@ -14,7 +14,7 @@ import { join, relative, resolve, sep } from "node:path";
 import { randomUUID } from "node:crypto";
 
 const help = `Traceora CLI · Node 22.13+
-traceora <init|setup|doctor|status|remove|rollback> [directory] [--apply]
+traceora <init|setup|doctor|status|remove|rollback> [directory] [--framework react|next|express] [--apply]
 App edits need --apply. MCP setup asks before writing unless --apply is supplied. Run from the application package directory or pass it explicitly.
 traceora collector
 traceora mcp <setup|doctor|remove|list> [--client codex] [--demo | --report FILE] [--apply]`;
@@ -288,6 +288,10 @@ function main() {
     console.log(help);
     return;
   }
+  const selector = args.indexOf("--framework");
+  const framework = selector < 0 ? undefined : args.splice(selector, 2)[1];
+  if (selector >= 0 && !["react", "express", "next"].includes(framework))
+    throw Error(help);
   const apply = args.includes("--apply"),
     dirs = args.filter((a) => a !== "--apply");
   if (
@@ -321,12 +325,15 @@ function main() {
         installed(name) ? "installed" : "missing",
       );
   const kinds = [
-    ...(declared.next ? ["next"] : declared.react ? ["react"] : []),
+    ...(declared.next ? ["next"] : []),
+    ...(declared.react && (!declared.next || framework === "react")
+      ? ["react"]
+      : []),
     ...(declared.express ? ["express"] : []),
   ];
   const kind = one(
-    kinds,
-    "Select one supported React, Next App Router or Express app",
+    framework ? kinds.filter((kind) => kind === framework) : kinds,
+    "Choose a declared app with --framework react, --framework next or --framework express",
   );
   const spec = specs[kind];
   const candidates = spec.files
@@ -360,7 +367,7 @@ function main() {
     declared["@tanstack/query-core"]
   )
     console.log(
-      "Optional: subscribe to your store or query client using the Phase 7 adapter guide.",
+      "Optional: subscribe to your store or query client using https://traceora-web.vercel.app/docs/state.",
     );
   if (kind === "react" && ready && installed("react")) {
     const linked = createRequire(require.resolve(spec.pkg));

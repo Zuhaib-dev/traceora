@@ -1,7 +1,7 @@
 import { writeFileSync } from "node:fs";
 import { releasePackages } from "./release-packages.mjs";
 
-const { version, packages } = releasePackages();
+const { version, all: packages } = releasePackages();
 
 const results = await Promise.all(
   packages.map(async ({ name }) => {

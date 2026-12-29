@@ -6,7 +6,7 @@ Measure which database operation ran during a specific request, even when multip
 
 [Package guide](https://traceora-web.vercel.app/docs/node) · [GitHub](https://github.com/zuhaib-dev/traceora/tree/main/packages/node) · [Report an issue](https://github.com/zuhaib-dev/traceora/issues)
 
-**npm v0.5.2** · [Install](#install-from-npm) · [Read the active context](#read-the-active-context) · [Trace boundaries](#trace-boundaries) · [Verify setup](#verify-setup)
+**v1.0.0** · [Install](#install-from-npm) · [Read the active context](#read-the-active-context) · [Trace boundaries](#trace-boundaries) · [Verify setup](#verify-setup)
 
 ## Install from npm
 
@@ -72,6 +72,10 @@ export const User = model("User", schema);
 The context stores the latest 100 events. The default `serializeTraceEvents` header budget is 6,000 bytes. Keep event metadata small and exclude sensitive fields. If a query is missing, confirm the extended client or schema is used inside the active request before the response is sent.
 
 See the [Express middleware](https://traceora-web.vercel.app/docs/express) or [Next.js integration](https://traceora-web.vercel.app/docs/next).
+
+## Using v1
+
+For late server work, create a single `createNodeProducer(projectDirectory)` and pass it as the development adapter’s `producer`. Use the same project path as the [local collector](https://traceora-web.vercel.app/docs/mcp). Pair the browser before issuing requests.
 
 ## Verify setup
 

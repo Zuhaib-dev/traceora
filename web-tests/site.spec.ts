@@ -4,7 +4,7 @@ import ts from "typescript";
 import { test, expect } from "@playwright/test";
 import { catalog } from "../apps/web/app/docs/catalog";
 import {
-  published,
+  releaseVersion,
   archiveVersion,
   site,
   url,
@@ -31,7 +31,7 @@ test("sitemap lists every public page with unique search and sharing metadata", 
   const pages = new Map<string, string>();
   for (const path of [
     ...paths,
-    ...catalog("preview").map((t) => url(t.slug, "preview")),
+    ...catalog("previous").map((t) => url(t.slug, "previous")),
     ...catalog("archived").map((t) => url(t.slug, "archived")),
   ]) {
     const res = await request.get(path);
@@ -47,7 +47,7 @@ test("sitemap lists every public page with unique search and sharing metadata", 
     expect(html).toMatch(/name="description" content="[^"]+"/);
     expect(html.match(/<h1[ >]/g)?.length).toBe(1);
     expect(html.includes('name="robots" content="noindex')).toBe(
-      path.startsWith("/docs/0.5.0") || path.startsWith("/docs/v1"),
+      path.startsWith("/docs/0.5.0") || path.startsWith("/docs/0.5.2"),
     );
     const title = html.match(/<title>([^<]+)<\/title>/)?.[1];
     expect(title).toContain("Traceora");
@@ -76,7 +76,7 @@ test("sitemap lists every public page with unique search and sharing metadata", 
     expect(res.headers()["content-type"]).toContain("image/png");
   }
   expect(titles.size).toBe(
-    paths.length + catalog("archived").length + catalog("preview").length,
+    paths.length + catalog("archived").length + catalog("previous").length,
   );
   expect((await request.get("/docs/missing")).status()).toBe(404);
 });
@@ -89,6 +89,7 @@ test("all packages have versioned, searchable instructions for both releases", a
       await request.get("/search/" + (archived ? "archived" : "stable"))
     ).json();
     for (const pkg of packages) {
+      if (archived && ["cli", "mcp"].includes(pkg.slug)) continue;
       const topic = catalog(archived ? "archived" : "stable").find(
         (t) => t.slug === pkg.slug,
       )!;
@@ -98,7 +99,7 @@ test("all packages have versioned, searchable instructions for both releases", a
         }),
       );
       expect(topic.sections[0].install).toContain(
-        pkg.name + "@" + (archived ? archiveVersion : published),
+        pkg.name + "@" + (archived ? archiveVersion : releaseVersion),
       );
     }
   }
@@ -116,7 +117,10 @@ test("quickstart copies the selected command and switches versions in place", as
     .getByRole("button", { name: "Copy code" })
     .click();
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
-    "pnpm add @traceora/core@" + published + " @traceora/react@" + published,
+    "pnpm add @traceora/core@" +
+      releaseVersion +
+      " @traceora/react@" +
+      releaseVersion,
   );
   await page
     .locator(".docs-sidebar")
@@ -177,7 +181,7 @@ test("desktop and phone layouts fit, with working navigation and deferred video"
       "/blogs",
       "/docs",
       "/docs/0.5.0/express",
-      "/docs/v1/mcp",
+      "/docs/mcp",
       "/docs/react",
     ]) {
       await page.goto(path);
@@ -186,7 +190,7 @@ test("desktop and phone layouts fit, with working navigation and deferred video"
         await page.evaluate(() => document.documentElement.scrollWidth),
         path + " at " + width,
       ).toBeLessThanOrEqual(width);
-      if (["/", "/docs", "/docs/v1/mcp"].includes(path))
+      if (["/", "/docs", "/docs/mcp"].includes(path))
         await page.screenshot({
           path: info.outputPath(
             (path === "/" ? "home" : path === "/docs" ? "docs" : "mcp") +
@@ -246,8 +250,12 @@ test("READMEs and package homepages point to real guides with matching versions"
     "examples/react-vite/README.md",
     "docs/README.md",
   ];
+  expect(releaseVersion).toMatch(/^1\.\d+\.\d+$/);
+  expect(packages).toHaveLength(9);
   for (const { name, slug, version } of packages) {
-    const folder = "packages/" + slug;
+    expect(version).toBe(releaseVersion);
+    const folder =
+      (["cli", "mcp"].includes(slug) ? "tools/" : "packages/") + slug;
     const manifest = JSON.parse(readFileSync(folder + "/package.json", "utf8"));
     expect(manifest.homepage).toBe(site + url(slug));
     const file = folder + "/README.md";
@@ -280,7 +288,7 @@ test("READMEs and package homepages point to real guides with matching versions"
     for (const [, id] of markdown.matchAll(/\]\(#([a-z0-9-]+)\)/g))
       expect(headings, file + " missing " + id).toContain(id);
     expect(markdown).not.toMatch(
-      /\/docs\/preview(?:[/?#)"\s]|$)|unpublished|@0\.5\.0/,
+      /\/docs\/preview(?:[/?#)"\s]|$)|unpublished|v1(?:\.0\.0)? (?:development )?preview|1\.0\.0-dev|@0\.5\.0/,
     );
     for (const [, href] of markdown.matchAll(
       /(?:\]\(|href="|src=")([^"\s)]+)/g,
@@ -301,7 +309,7 @@ test("READMEs and package homepages point to real guides with matching versions"
 test("TypeScript and JSX examples parse and show the correct React setup", () => {
   for (const archived of [false, true]) {
     const topics = catalog(archived ? "archived" : "stable");
-    if (!archived) topics.push(...catalog("preview"));
+
     for (const topic of topics)
       for (const section of topic.sections) {
         if (!section.code || section.file?.startsWith("Terminal")) continue;
@@ -346,40 +354,40 @@ test("old preview links open the current guide", async ({ page }) => {
   await expect(page.locator("#provider code")).toContainText("devtools: true");
 });
 
-test("v1 preview is searchable, copyable and separate from published installs", async ({
+test("v1 packages, demo, live MCP and earlier versions are separate", async ({
   page,
-  context,
   request,
+  context,
 }) => {
   await context.grantPermissions(["clipboard-write", "clipboard-read"]);
-  const index = await (await request.get("/search/preview")).json();
-  for (const t of catalog("preview")) {
-    const href = url(t.slug, "preview");
+  expect(packages).toHaveLength(9);
+  const index = await (await request.get("/search/stable")).json();
+  for (const t of catalog()) {
+    const href = url(t.slug);
+    expect(new Set(t.sections.map((s) => s.id)).size, t.slug).toBe(
+      t.sections.length,
+    );
     for (const path of [href, ...t.sections.map((s) => href + "#" + s.id)])
       expect(index).toContainEqual(expect.objectContaining({ href: path }));
   }
-  expect(
-    index.every((r: { href: string }) => r.href.startsWith("/docs/v1")),
-  ).toBe(true);
-  await page.goto("/docs");
-  await page.locator(".doc-versions summary").click();
-  await page
-    .locator(".doc-versions")
-    .getByText(/preview/)
-    .click();
-  await expect(page).toHaveURL(/docs\/v1$/);
-  await expect(page.locator(".install")).toHaveCount(0);
+  await page.goto("/docs/checkout");
   await page.locator("#demo button").click();
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
-    "pnpm traceora mcp setup",
+    "npx traceora mcp setup",
   );
   await page.keyboard.press("Control+k");
   await page.getByRole("combobox").fill("approve a reader");
   await page.getByRole("option").first().click();
-  await expect(page).toHaveURL(/v1\/mcp#approval$/);
+  await expect(page).toHaveURL(/docs\/mcp#approval$/);
   await page.locator(".doc-versions summary").click();
-  await page.locator(".doc-versions a").filter({ hasText: "npm" }).click();
-  await expect(page).toHaveURL(/\/docs$/);
+  await page.locator(".doc-versions a").filter({ hasText: "previous" }).click();
+  await expect(page).toHaveURL(/docs\/0\.5\.2$/);
+  await expect(page.locator(".install code")).toContainText(
+    "@traceora/react@0.5.2",
+  );
+  await expect(page.locator(".docs-sidebar")).not.toContainText("Live MCP");
+  await page.goto("/docs/v1/mcp");
+  await expect(page).toHaveURL(/docs\/mcp$/);
 });
 test("the interactive checkout matches the bundled MCP fixture", async ({
   page,

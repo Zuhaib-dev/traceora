@@ -12,7 +12,7 @@ pnpm --filter express-server dev
 
 In another terminal, run `pnpm --filter react-vite dev`. Open the address Vite prints, then open the floating Traceora panel. Vite proxies the demo API to the loopback server on port 4000.
 
-## Explore the v1 preview
+## Explore Traceora v1.0.0
 
 Compare **Checkout** and **Auto checkout**, then use **Network** to search for `method:POST status:4xx`. Select the failed step and inspect its matching request. Open **Perf** to check the evidence for the finding. Choose **Render burst** to try a separate render diagnostic.
 

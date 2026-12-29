@@ -6,7 +6,7 @@ A request finishes after the user changes routes. Keep the provider above the ro
 
 [Package guide](https://traceora-web.vercel.app/docs/react) · [GitHub](https://github.com/zuhaib-dev/traceora/tree/main/packages/react) · [Report an issue](https://github.com/zuhaib-dev/traceora/issues)
 
-**npm v0.5.2** · [Install](#install-from-npm) · [Wrap your app](#wrap-your-app) · [Keep the panel open](#keep-the-panel-open) · [Verify setup](#verify-setup)
+**v1.0.0** · [Install](#install-from-npm) · [Wrap your app](#wrap-your-app) · [Keep the panel open](#keep-the-panel-open) · [Verify setup](#verify-setup)
 
 ## Install from npm
 
@@ -107,6 +107,10 @@ Keep one provider mounted across routes. Use a separate `storageKey` for each pr
 Headers, request bodies, state snapshots and stack traces stay out of saved summaries. Paths and labels can still contain personal details. Review reports before sharing.
 
 See the [panel walkthrough](https://traceora-web.vercel.app/docs/devtools), [editor setup](https://traceora-web.vercel.app/docs/vite-plugin) and [store integration](https://traceora-web.vercel.app/docs/state).
+
+## Using v1
+
+Enable `autoTrace: true` on the provider to group synchronous fetch, XHR and navigation work with trusted interactions. Keep `trace.fetch` for work after an await. In **Network**, try `method:POST status:4xx` to find a failed submission.
 
 ## Verify setup
 

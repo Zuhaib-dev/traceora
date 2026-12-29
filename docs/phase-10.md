@@ -1,6 +1,6 @@
 # Phase 10 · Release candidate checks
 
-Keep 0.5.2 as the published baseline. The checks below build local tarballs without changing versions, publishing packages or starting a hosted service. Hold the release for a failed required job, cross-project disclosure, incorrect confirmed link or regression in the host app.
+Use 0.5.2 as the compatibility baseline for v1.0.0. The checks below build local tarballs without changing versions, publishing packages or starting a hosted service. Hold the release for a failed required job, cross-project disclosure, incorrect confirmed link or regression in the host app.
 
 ## Reproduce from the repository root
 
@@ -12,6 +12,7 @@ pnpm lint
 pnpm build
 pnpm test
 pnpm check:packages
+pnpm check:tools
 TRACEORA_PEERS=floor pnpm check:install
 TRACEORA_PEERS=modern pnpm check:install
 pnpm test:mcp
@@ -25,6 +26,8 @@ TRACEORA_CROSS_BROWSER=1 pnpm test:e2e
 pnpm --filter @traceora/web build
 pnpm test:web
 ```
+
+With Codex CLI on PATH, run `pnpm test:codex` and `pnpm test:consumer` after building. The consumer test packs all nine packages, installs them with npm in a temporary app and uses a temporary Codex home. Reserve loopback ports 19452–19454. It checks live pairing, HTTP 422, redaction and revocation, then runs production Vite and Next.js builds. No model request is required.
 
 For a quick Chromium run, use `pnpm test:e2e` after building the example. The full matrix adds Firefox and WebKit for report review, clearing paused history and production behavior. Chromium also runs axe on the DevTools subtree and measures search. Include manual screen reader testing before claiming accessibility conformance.
 
@@ -45,6 +48,8 @@ The macOS run used Node 26.5.1. CI pairs the older consumer with Node 22 and the
 
 ## Before stable
 
-Chromium and WebKit passed locally. Firefox could not initialize its profile on this Mac. Require the Linux Firefox run and both Node jobs before sign-off. The packed checks establish peer resolution and selected runtime paths. Full Next App Router hydration, intermediate Next and Vite majors, real Prisma and Mongoose databases and Windows collector behavior still need separate verification. Keep these combinations out of new support claims until exercised.
+Chromium and WebKit passed locally. Firefox could not initialize its profile on this Mac. Require the Linux Firefox run and both Node jobs before sign-off. The packed checks establish peer resolution and selected runtime paths. The production Next.js 16 App Router test covers hydration and an API request. Intermediate Next and Vite majors, real Prisma and Mongoose databases and Windows collector behavior still need separate verification. Keep these combinations out of new support claims until exercised.
 
-Phase 11 covers public guides, package READMEs, migration and release verification. Follow the [phase plan](./v1-phase-0.md) and obtain explicit approval before publishing.
+## Release order
+
+After CI and release approval, use the pnpm-packed archives so workspace references resolve to published versions. Publish core first, then node and react, then express, next, playwright and vite-plugin. Publish mcp before cli. Verify the latest tag and README for each package. Run `pnpm sync:release` after all nine are available. Deploy the v1 site once its install commands work against the registry.
