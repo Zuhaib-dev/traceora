@@ -83,3 +83,32 @@ it("keeps a parallel trace together and surfaces a failed response", () => {
     expect.arrayContaining(["Errors", "Network", "State"]),
   );
 });
+
+it("migrates only the newest 200 summaries from oversized legacy history", () => {
+  const key = "traceora:1:default:history";
+  data.set(
+    key,
+    JSON.stringify({
+      format: "traceora-report",
+      version: 1,
+      events: Array.from({ length: 275 }, (_, i) => ({
+        id: "old" + i,
+        type: "NETWORK_REQUEST",
+        timestamp: i,
+        metadata: {
+          method: "POST",
+          url: "/private",
+          replayConfig: { body: "private" },
+        },
+      })),
+    }),
+  );
+  const session = createSession(true, 1000, {});
+  const stop = session.connect();
+  const rows = session.emitter.getAll();
+  expect(rows).toHaveLength(200);
+  expect(rows[0].id).toBe("old75");
+  stop();
+  expect(data.get(key)).not.toContain("private");
+  expect(JSON.parse(data.get(key)!).eventCount).toBe(200);
+});

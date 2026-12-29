@@ -40,3 +40,33 @@ it("keeps ordinary renders in React and adds Perf only for evidence", () => {
     ])[0].kind,
   ).toBe("Network");
 });
+
+it.each(["evicted", "server"])(
+  "never borrows a sibling URL for a %s response",
+  (kind) => {
+    const base = { timestamp: 1, traceId: "flow" };
+    const [group] = timeline([
+      {
+        ...base,
+        id: "other",
+        type: "NETWORK_REQUEST",
+        metadata: { url: "/other", method: "GET" },
+      },
+      {
+        ...base,
+        id: "failure",
+        type: "NETWORK_RESPONSE",
+        parentId: kind === "server" ? "other" : "gone",
+        metadata: {
+          server: kind === "server",
+          status: 500,
+          url: "/failed",
+          method: "POST",
+        },
+      },
+    ]);
+    expect(group.request).toBeUndefined();
+    expect(group.title).toBe("POST /failed");
+    expect(group.status).toBe(500);
+  },
+);

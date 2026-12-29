@@ -14,6 +14,10 @@ createRoot(document.getElementById("root")!).render(
     <TraceoraProvider
       config={{
         devtools: legacy ? undefined : true,
+        maxEvents:
+          import.meta.env.DEV && location.pathname === "/__traceora_load"
+            ? 10000
+            : undefined,
         storageKey: "playground",
         captureRequestBodies: true,
         captureResponseBodies: true,

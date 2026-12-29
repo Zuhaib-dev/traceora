@@ -15,4 +15,4 @@ The provider options below default to off. The local React example enables both 
 
 Call `useComponentTrace("Cart", props)` to compare shallow prop identities across commits. Only changed names are recorded, up to 50. Automatic instrumentation omits props. A change alone doesn't establish the cause of a render.
 
-Review and export defaults to JSON. Choose Markdown for a group summary suitable for an issue. Switching back to JSON regenerates the report. Only JSON can be reopened. Response previews and live request capabilities stay outside serialized events.
+Review and export defaults to JSON. Choose Markdown for a group summary suitable for an issue. Switching back to JSON restores your reviewed JSON draft. Markdown edits apply only to the Markdown download. Only JSON can be reopened. Response previews and live request capabilities stay outside serialized events.

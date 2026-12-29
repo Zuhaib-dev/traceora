@@ -2,11 +2,28 @@ import { resolve } from "node:path";
 const project = resolve("e2e");
 import { defineConfig } from "@playwright/test";
 export default defineConfig({
+  projects: [
+    {
+      name: "chromium",
+      use: {
+        browserName: "chromium",
+        launchOptions: { executablePath: process.env.TRACEORA_CHROMIUM },
+      },
+    },
+    ...(process.env.TRACEORA_CROSS_BROWSER === "1"
+      ? (["firefox", "webkit"] as const)
+      : []
+    ).map((browserName) => ({
+      name: browserName,
+      testMatch: "**/release.spec.ts",
+      grepInvert: /10,000 live events/,
+      use: { browserName },
+    })),
+  ],
   testDir: "./e2e",
   workers: 1,
   timeout: 20000,
   use: {
-    launchOptions: { executablePath: process.env.TRACEORA_CHROMIUM },
     baseURL: "http://127.0.0.1:15198",
     viewport: { width: 1360, height: 850 },
     screenshot: "only-on-failure",

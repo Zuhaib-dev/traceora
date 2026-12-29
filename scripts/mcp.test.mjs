@@ -16,7 +16,12 @@ async function connect(t, args, token) {
   await client.connect(
     new StdioClientTransport({
       command: process.execPath,
-      args: ["scripts/mcp.mjs", ...args],
+      args: [
+        "--require",
+        "./compatibility/offline.cjs",
+        "scripts/mcp.mjs",
+        ...args,
+      ],
       env: { TRACEORA_READER: token ?? "", TMPDIR: tmpdir() },
     }),
   );

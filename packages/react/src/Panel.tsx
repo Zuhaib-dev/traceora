@@ -139,6 +139,7 @@ function Panel({ session, insights = session.insights }: PanelProps) {
   const [report, setReport] = useState<TraceEvent[]>();
   const [pinned, pin] = useState<Group>();
   const [format, setFormat] = useState<"JSON" | "Markdown">("JSON");
+  const reviewedJSON = useRef<string>();
   const [draft, setDraft] = useState<string>();
   const [message, notify] = useState("");
   const [selection, select] = useState<string>();
@@ -182,6 +183,18 @@ function Panel({ session, insights = session.insights }: PanelProps) {
     width: innerWidth,
     height: innerHeight,
   });
+  const exportButton = useRef<HTMLButtonElement>(null);
+  const reviewPanel = useRef<HTMLElement>(null);
+  const reviewing = draft !== undefined;
+  React.useLayoutEffect(() => {
+    if (!reviewing) {
+      reviewedJSON.current = undefined;
+      return;
+    }
+    const button = exportButton.current;
+    reviewPanel.current?.querySelector("select")?.focus();
+    return () => button?.focus();
+  }, [reviewing]);
   const upload = useRef<HTMLInputElement>(null);
   const drag = useRef<{ start: Point; origin: Point; moved: boolean }>();
   const events = report ?? live.events;
@@ -201,15 +214,24 @@ function Panel({ session, insights = session.insights }: PanelProps) {
     return () => clearTimeout(id);
   }, [message]);
   useEffect(() => {
-    if (!open || paused || report) return;
+    const watching = open && !paused && !report;
     let frame = 0;
     const refresh = () => {
       setLive((old) => advance(emitter, old));
       frame = 0;
     };
-    refresh();
+    if (watching) refresh();
     const stop = emitter.subscribeChanges((change) => {
-      if (change.type === "clear") pin(undefined);
+      if (change.type === "clear") {
+        pin(undefined);
+        setLive({ events: [] });
+        if (!report) {
+          setDraft(undefined);
+          select(undefined);
+          setInspect(false);
+        }
+      }
+      if (!watching) return;
       if (!frame) frame = requestAnimationFrame(refresh);
     });
     return () => {
@@ -524,6 +546,7 @@ function Panel({ session, insights = session.insights }: PanelProps) {
               }}
             />
             <button
+              ref={exportButton}
               title="Review and export"
               disabled={!events.length}
               onClick={review}
@@ -931,7 +954,25 @@ function Panel({ session, insights = session.insights }: PanelProps) {
             />
           )}
           {draft !== undefined && (
-            <section className="review" aria-label="Review report">
+            <section
+              className="review"
+              role="dialog"
+              aria-label="Review report"
+              ref={reviewPanel}
+              onKeyDown={(e) => {
+                if (e.key !== "Tab") return;
+                const first = e.currentTarget.querySelector("select");
+                const last =
+                  e.currentTarget.querySelector<HTMLButtonElement>(".primary");
+                if (e.shiftKey && e.target === first) {
+                  e.preventDefault();
+                  last?.focus();
+                } else if (!e.shiftKey && e.target === last) {
+                  e.preventDefault();
+                  first?.focus();
+                }
+              }}
+            >
               <strong>Review report</strong>
               <span>Check for private data before sharing.</span>
               <select
@@ -939,10 +980,12 @@ function Panel({ session, insights = session.insights }: PanelProps) {
                 value={format}
                 onChange={(e) => {
                   if (e.target.value === "JSON") {
-                    review();
+                    setDraft(reviewedJSON.current);
+                    setFormat("JSON");
                     return;
                   }
                   try {
+                    reviewedJSON.current = draft;
                     setDraft(
                       markdownReport(parseDiagnosticReport(draft).events),
                     );

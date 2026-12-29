@@ -50,6 +50,15 @@ export function category(e: TraceEvent): Filter {
   return "All";
 }
 
+export function paired(request: TraceEvent, response: TraceEvent) {
+  return (
+    request.type === "NETWORK_REQUEST" &&
+    response.parentId === request.id &&
+    request.traceId === response.traceId &&
+    Boolean(request.metadata?.server) === Boolean(response.metadata?.server)
+  );
+}
+
 export function timeline(
   events: TraceEvent[],
   evidence: ReadonlySet<string> = new Set(),
@@ -70,24 +79,32 @@ export function timeline(
     const response =
       items.find((e) => e.type === "NETWORK_RESPONSE" && failed(e)) ??
       items.find((e) => e.type === "NETWORK_RESPONSE");
-    const parent = items.find(
-      (e) => e.id === error?.parentId && e.type === "NETWORK_REQUEST",
-    );
+    const terminal = error?.type === "NETWORK_ERROR" ? error : response;
+    const parent =
+      error && !error.type.startsWith("NETWORK_")
+        ? items.find(
+            (e) => e.type === "NETWORK_REQUEST" && e.id === error.parentId,
+          )
+        : undefined;
+    // A missing parent can be evicted, from another runtime, or ambiguous.
+    // Keep the outcome visible without attributing it to a surviving sibling.
     const request =
       parent ??
-      items.find(
-        (e) => e.type === "NETWORK_REQUEST" && e.id === response?.parentId,
-      ) ??
-      items.find((e) => e.type === "NETWORK_REQUEST");
+      (terminal
+        ? items.find((e) => paired(e, terminal))
+        : items.find((e) => e.type === "NETWORK_REQUEST"));
     const root = items.find((e) => e.type === "USER_INTERACTION") ?? items[0];
     const main = error ?? request ?? root;
-    const title = request && root.metadata?.url ? label(request) : label(root);
+    const title =
+      root.metadata?.url && terminal && !request
+        ? label(terminal)
+        : request && root.metadata?.url
+          ? label(request)
+          : label(root);
     const kind = category(main);
     const matchingResponse = parent
-      ? items.find(
-          (e) => e.type === "NETWORK_RESPONSE" && e.parentId === parent.id,
-        )
-      : response;
+      ? items.find((e) => e.type === "NETWORK_RESPONSE" && paired(parent, e))
+      : terminal;
     const status = Number(matchingResponse?.metadata?.status) || undefined;
     const categories = new Set(items.map(category));
     if (request) categories.add("Network");
@@ -192,8 +209,7 @@ export function searchGroups(term: string) {
       if (!method) return true;
       const verb =
         e.metadata?.method ??
-        g.items.find((r) => r.type === "NETWORK_REQUEST" && r.id === e.parentId)
-          ?.metadata?.method;
+        g.items.find((r) => paired(r, e))?.metadata?.method;
       return String(verb ?? "").toLowerCase() === method;
     });
   };

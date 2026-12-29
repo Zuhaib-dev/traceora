@@ -30,6 +30,8 @@
     "mcp": "node scripts/mcp.mjs",
     "test:mcp": "node --test scripts/mcp.test.mjs",
     "collector": "node scripts/collector.mjs",
+    "test:load": "node --expose-gc compatibility/load.mjs && node compatibility/bundle.mjs",
+    "check:install": "node scripts/check-packages.mjs --install",
     "bench:core": "node compatibility/benchmark.mjs",
     "test:web": "tsc -p web-tests && playwright test --config playwright.web.config.ts",
     "test:e2e": "tsc -p e2e && playwright test"
@@ -40,6 +42,7 @@
     "@types/node": "^20.0.0",
     "@typescript-eslint/eslint-plugin": "^7.0.0",
     "@typescript-eslint/parser": "^7.0.0",
+    "axe-core": "^4.14.1",
     "eslint": "^8.56.0",
     "eslint-config-prettier": "^9.1.0",
     "husky": "^9.1.7",

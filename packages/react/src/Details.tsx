@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { responsePreview, type TraceEvent } from "@traceora/core";
-import { duration, label, time, type Group } from "./timeline";
+import { paired, duration, label, time, type Group } from "./timeline";
 
 function Preview({ response }: { response: TraceEvent }) {
   const [text, set] = useState<string>();
@@ -34,15 +34,13 @@ export function Details({ event, group }: { event: TraceEvent; group: Group }) {
     request =
       event.type === "NETWORK_REQUEST"
         ? event
-        : group.items.find(
-            (e) => e.type === "NETWORK_REQUEST" && e.id === event.parentId,
-          );
+        : group.items.find((e) => paired(e, event));
     response =
       event.type !== "NETWORK_REQUEST"
         ? event
         : group.items.find(
             (e) =>
-              e.parentId === event.id &&
+              paired(event, e) &&
               (e.type === "NETWORK_RESPONSE" || e.type === "NETWORK_ERROR"),
           );
     const result = response?.metadata;

@@ -132,9 +132,9 @@ input[type=number]{width:80px}
 .empty svg{width:26px;height:26px}
 footer.line{font-size:11px;border-top:1px solid var(--line);border-bottom:none;color:var(--muted);min-height:33px;padding:2px 12px}
 footer label{gap:6px;cursor:pointer}
-.review{position:absolute;inset:0;background:var(--bg);display:flex;flex-direction:column;gap:8px;padding:16px;border-radius:8px;z-index:2}
+.review{position:absolute;inset:0;background:var(--bg);display:flex;flex-direction:column;gap:8px;padding:16px;border-radius:8px;z-index:3}
 .review textarea{flex:1}
-.notice{background:var(--raised);border:1px solid var(--line);position:absolute;left:12px;bottom:44px;z-index:3;max-width:calc(100% - 24px);overflow-wrap:anywhere;color:var(--text);box-shadow:var(--shadow);padding:8px 12px}
+.notice{background:var(--raised);border:1px solid var(--line);position:absolute;left:12px;bottom:44px;z-index:4;max-width:calc(100% - 24px);overflow-wrap:anywhere;color:var(--text);box-shadow:var(--shadow);padding:8px 12px}
 @container(max-width:619px){
   .filters{display:grid;grid-template-columns:96px minmax(0,1fr);gap:6px;padding:0 6px 7px}nav{grid-column:1/-1}
   nav,.search{width:100%;justify-content:space-between}

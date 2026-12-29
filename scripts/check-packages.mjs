@@ -1,3 +1,4 @@
+import { installPacked } from "../compatibility/packed-install.mjs";
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -79,6 +80,7 @@ try {
     console.log(manifest.name, version, files.size, "files");
   }
   checkConsumer(dir, packages);
+  if (process.argv.includes("--install")) installPacked(dir, packages);
 } finally {
   rmSync(dir, { recursive: true, force: true });
 }

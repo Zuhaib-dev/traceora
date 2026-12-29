@@ -52,7 +52,7 @@ export function createSession(
     const saved = readSession(history);
     if (saved) {
       try {
-        for (const event of parseDiagnosticReport(saved).events)
+        for (const event of parseDiagnosticReport(saved).events.slice(-200))
           store.add(summary(event));
       } catch {
         /* A previous or incomplete report must never prevent startup. */
