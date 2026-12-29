@@ -23,6 +23,9 @@ export function Navigation() {
         onClick={() => setMenuOpen(false)}
         className={`${menuOpen ? "flex" : "hidden"} absolute left-5 right-5 top-16 flex-col gap-5 rounded-xl border border-border bg-card p-5 text-sm md:static md:flex md:flex-row md:items-center md:gap-8 md:border-0 md:bg-transparent md:p-0`}
       >
+        <a href="/docs/v1" className="text-primary hover:underline">
+          v1 preview
+        </a>
         <a
           href="#how"
           className="text-muted-foreground transition-colors hover:text-foreground"
@@ -220,5 +223,98 @@ export function Setup({
         )}
       </div>
     </div>
+  );
+}
+
+const steps = [
+  [
+    "evt_1",
+    "Checkout",
+    "0",
+    "The click starts one trace. Follow the IDs to see which request belongs to it.",
+  ],
+  [
+    "evt_2",
+    "POST /api/checkout",
+    "1",
+    "This request points to evt_1. Its two children record server work and the HTTP result.",
+  ],
+  [
+    "evt_3",
+    "Order.create",
+    "29",
+    "The server logged a 15 ms operation under evt_2. This event alone cannot establish whether the order was saved.",
+  ],
+  [
+    "evt_4",
+    "HTTP 400",
+    "34",
+    "The POST returned a client error after 33 ms. Inspect validation in the handler before blaming the database.",
+  ],
+  [
+    "evt_5",
+    "Checkout failed",
+    "35",
+    "The UI recorded a failed checkout one millisecond after the response. Check the state update against the returned status.",
+  ],
+] as const;
+
+export function Checkout() {
+  const [selected, select] = useState(3);
+  return (
+    <section aria-labelledby="checkout-title" className="checkout">
+      <div className="mx-auto grid max-w-7xl items-center gap-10 px-5 py-16 lg:grid-cols-[1fr_1.18fr] lg:px-8 lg:py-24">
+        <div>
+          <p className="font-mono text-xs text-primary">
+            Interactive example / 35 ms
+          </p>
+          <h2
+            id="checkout-title"
+            className="mt-5 max-w-md text-balance text-4xl tracking-[-0.04em] sm:text-5xl"
+          >
+            Why did checkout fail?
+          </h2>
+          <p className="mt-5 max-w-md leading-7 text-muted-foreground">
+            Select an event from a saved report. Follow the request through the
+            server and back to the UI.
+          </p>
+          <a
+            className="mt-7 inline-flex items-center gap-2 text-sm text-primary hover:underline"
+            href="/docs/v1"
+          >
+            Try this report with MCP · v1 preview <ArrowRight size={15} />
+          </a>
+        </div>
+        <div className="trace-sample">
+          <div className="flex justify-between border-b border-border px-4 py-3 font-mono text-xs text-muted-foreground">
+            <span>Checkout</span>
+            <span>5 events</span>
+          </div>
+          <div role="group" aria-label="Checkout events">
+            {steps.map(([id, title, time], i) => (
+              <button
+                key={id}
+                type="button"
+                aria-pressed={selected === i}
+                onClick={() => select(i)}
+              >
+                <span>{id}</span>
+                <strong>{title}</strong>
+                <span className="track" aria-hidden>
+                  <i style={{ left: (Number(time) / 35) * 96 + "%" }} />
+                </span>
+                <span>{time} ms</span>
+              </button>
+            ))}
+          </div>
+          <p
+            className="border-t border-border px-4 py-4 text-sm leading-6 text-muted-foreground"
+            aria-live="polite"
+          >
+            {steps[selected][3]}
+          </p>
+        </div>
+      </div>
+    </section>
   );
 }

@@ -2,9 +2,11 @@
 
 [![@traceora/vite-plugin on npm](https://img.shields.io/npm/v/@traceora/vite-plugin?logo=npm&color=cb3837)](https://www.npmjs.com/package/@traceora/vite-plugin) [![@traceora/vite-plugin monthly downloads](https://img.shields.io/npm/dm/@traceora/vite-plugin?label=downloads%2Fmonth&color=007d76)](https://www.npmjs.com/package/@traceora/vite-plugin) [![MIT license](https://img.shields.io/npm/l/@traceora/vite-plugin?color=6355b5)](https://github.com/zuhaib-dev/traceora/blob/main/LICENSE)
 
-Add React lifecycle events and jump from an error frame to the source file in your editor.
+Jump from a local error frame to its source file and record named React components without adding a hook to every component.
 
 [Package guide](https://traceora-web.vercel.app/docs/vite-plugin) · [GitHub](https://github.com/zuhaib-dev/traceora/tree/main/packages/vite-plugin) · [Report an issue](https://github.com/zuhaib-dev/traceora/issues)
+
+**npm v0.5.2** · [Install](#install-from-npm) · [Configure Vite](#configure-vite) · [Open in editor](#open-in-editor) · [Verify setup](#verify-setup)
 
 ## Install from npm
 
@@ -15,8 +17,6 @@ npm install -D @traceora/vite-plugin
 ```
 
 ## Usage
-
-These examples work with **v0.5.1** and **v0.5.2**. The v0.5.2 patch updates documentation only.
 
 ### Configure Vite
 
@@ -55,5 +55,11 @@ Use useComponentTrace manually for unsupported component shapes. If a component 
 The picker supports `code`, `code-insiders`, `codium`, `cursor`, `antigravity-ide`, `windsurf`, `zed`, `webstorm`, `idea` and `subl`. Use the executable alone for `TRACEORA_EDITOR`. Custom commands receive `--goto file:line:column`.
 
 If a file fails to open, check that the frame points inside the Vite project and that the CLI works in the same terminal. Restart Vite after changing environment variables. The plugin runs during development serve only. See the [React provider setup](https://traceora-web.vercel.app/docs/react).
+
+## Verify setup
+
+Restart Vite, mount a named component and check the React events. If Open in editor launches the wrong application, check the terminal environment and `TRACEORA_EDITOR`.
+
+Pair with [`@traceora/react`](https://traceora-web.vercel.app/docs/react) for the provider and DevTools panel.
 
 [Troubleshooting](https://traceora-web.vercel.app/docs/troubleshooting) · [Version guide](https://traceora-web.vercel.app/docs/releases) · [MIT license](https://github.com/zuhaib-dev/traceora/blob/main/LICENSE) © [Zuhaib Rashid](https://zuhaibrashid.com)

@@ -40,6 +40,8 @@ pnpm build
 pnpm --filter @traceora/web dev
 ```
 
+- [Migration and rollback](./migration.md) covers moving between the npm baseline and the local preview.
+- Edit [preview.ts](../apps/web/app/docs/preview.ts) for the local v1 guides at `/docs/v1`. Only the stable edition belongs in the sitemap.
 - Edit [catalog.ts](../apps/web/app/docs/catalog.ts) for page titles, copy, snippets and guide order. The same catalog generates navigation, the on-demand search indexes and public sitemap entries.
 - Check the current guides at /docs and archived guides at /docs/0.5.0. After publishing all seven packages, run `pnpm sync:release` from the repository root. Commit the verified version in [published.json](../apps/web/app/docs/published.json) and deploy the website.
 - When adding a package, update the release list, the package guide, its npm homepage and the [root package table](../README.md#packages).

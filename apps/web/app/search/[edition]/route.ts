@@ -1,19 +1,21 @@
 import { catalog } from "../../docs/catalog";
-import { url } from "../../docs/releases";
+import { url, editions } from "../../docs/releases";
 
 export const dynamic = "force-static";
 export const dynamicParams = false;
 export function generateStaticParams() {
-  return [{ edition: "stable" }, { edition: "archived" }];
+  return editions.map((edition) => ({ edition }));
 }
 export async function GET(
   _request: Request,
   { params }: { params: Promise<{ edition: string }> },
 ) {
-  const archived = (await params).edition === "archived";
+  const { edition: name } = await params;
+  const edition = editions.find((e) => e === name);
+  if (!edition) return new Response(null, { status: 404 });
   return Response.json(
-    catalog(archived).flatMap((topic) => {
-      const href = url(topic.slug, archived);
+    catalog(edition).flatMap((topic) => {
+      const href = url(topic.slug, edition);
       return [
         {
           href,

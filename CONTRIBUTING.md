@@ -17,7 +17,7 @@ Thanks for your interest in contributing! 🎉 This guide will get you set up qu
 
 ## Prerequisites
 
-- **Node.js** 22 for workspace development
+- **Node.js** 22.13+ for workspace development
 - **pnpm** 12.6.0, matching the root package manager
 - **Git**
 
@@ -57,6 +57,7 @@ traceora/
 │   ├── express/        # Express middleware adapter
 │   ├── playwright/     # Browser report attachments
 │   └── node/           # Shared backend primitives
+├── tools/              # CLI setup and read-only MCP server previews
 ├── examples/
 │   ├── react-vite/     # React + Vite playground
 │   └── express-server/ # Express test server
@@ -74,7 +75,7 @@ traceora/
 | `pnpm install`                      | Install all workspace dependencies.                                     |
 | `pnpm dev`                          | Build all packages in watch mode (`tsup --watch`).                      |
 | `pnpm build`                        | One-shot production build of all packages.                              |
-| `pnpm test`                         | Run all tests with Vitest.                                              |
+| `pnpm test`                         | Run package tests with Vitest.                                          |
 | `pnpm --filter @traceora/web dev`   | Start the website locally.                                              |
 | `pnpm --filter @traceora/web build` | Type-check and build the static guides.                                 |
 | `pnpm test:web`                     | Test the production website with Chromium.                              |
@@ -84,6 +85,12 @@ traceora/
 | `pnpm lint`                         | Lint all `.ts` / `.tsx` files with ESLint.                              |
 | `pnpm format`                       | Format everything with Prettier.                                        |
 | `pnpm clean`                        | Remove all `dist/` directories.                                         |
+
+### Test the affected workflow
+
+- For the CLI or collector, run `pnpm test:cli`, `pnpm test:mcp` and `pnpm check:tools` after building. With Codex installed, `pnpm test:codex` uses a temporary home and no model turn.
+- For the website, install Chromium with `pnpm exec playwright install chromium`, build the web app, then run `pnpm test:web`. Check search, copy actions and mobile navigation in all three editions.
+- For release changes, follow the [release checks](./docs/phase-10.md) and [migration guide](./docs/migration.md). Keep the npm version marker tied to the registry. Never commit generated client settings, real traces or reader credentials.
 
 ### Tips
 

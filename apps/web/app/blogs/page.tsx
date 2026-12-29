@@ -8,7 +8,7 @@ const entries = [
   ["playwright", "Engineering"],
   ["reports", "Product"],
 ];
-const topics = catalog(false);
+const topics = catalog();
 const posts = entries.map(([slug, category], index) => {
   const topic = topics.find((item) => item.slug === slug)!;
   return {

@@ -1,4 +1,5 @@
-import { published, archiveVersion, packages } from "./releases";
+import { preview } from "./preview";
+import { type Edition, published, archiveVersion, packages } from "./releases";
 
 export interface Section {
   id: string;
@@ -19,7 +20,9 @@ export interface Topic {
   sections: Section[];
 }
 
-export function catalog(archived: boolean): Topic[] {
+export function catalog(edition: Edition = "stable"): Topic[] {
+  if (edition === "preview") return preview;
+  const archived = edition === "archived";
   const current = !archived;
   const version = archived ? archiveVersion : published;
   function install(names: string[], text: string, dev = false): Section {
@@ -813,7 +816,7 @@ export function observe(emitter: EventEmitter) {
           text:
             "The current npm guides cover v" +
             published +
-            ". Use the version menu to switch between current and archived instructions.",
+            ". Use the version menu to switch between npm, the local v1 preview and archived instructions.",
           rows: packages.map((p) => [p.name, "v" + version]),
         },
         {

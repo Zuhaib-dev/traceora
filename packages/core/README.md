@@ -2,9 +2,11 @@
 
 [![@traceora/core on npm](https://img.shields.io/npm/v/@traceora/core?logo=npm&color=cb3837)](https://www.npmjs.com/package/@traceora/core) [![@traceora/core monthly downloads](https://img.shields.io/npm/dm/@traceora/core?label=downloads%2Fmonth&color=007d76)](https://www.npmjs.com/package/@traceora/core) [![MIT license](https://img.shields.io/npm/l/@traceora/core?color=6355b5)](https://github.com/zuhaib-dev/traceora/blob/main/LICENSE)
 
-Create traces, collect events and instrument browser requests without a UI framework.
+A filter changes but the request log has no context. Start a trace for the interaction and pass its handle through the work you own.
 
 [Package guide](https://traceora-web.vercel.app/docs/core) · [GitHub](https://github.com/zuhaib-dev/traceora/tree/main/packages/core) · [Report an issue](https://github.com/zuhaib-dev/traceora/issues)
+
+**npm v0.5.2** · [Install](#install-from-npm) · [Create an event store](#create-an-event-store) · [Event API](#event-api) · [Verify setup](#verify-setup)
 
 ## Install from npm
 
@@ -15,8 +17,6 @@ npm install @traceora/core
 ```
 
 ## Usage
-
-These examples work with **v0.5.1** and **v0.5.2**. The v0.5.2 patch updates documentation only.
 
 ### Create an event store
 
@@ -110,5 +110,11 @@ export function snapshot(emitter: EventEmitter) {
 - [Select state snapshots](https://traceora-web.vercel.app/docs/state) with `instrumentStore` and omit sensitive paths.
 - Use `analyzeTracePerformance` to find slow events, then [convert events to OpenTelemetry spans](https://traceora-web.vercel.app/docs/performance).
 - [Review JSON reports](https://traceora-web.vercel.app/docs/reports) before sharing. Imports accept version 1 of the report format, up to 2 MiB and 5,000 events.
+
+## Verify setup
+
+Run the store example and inspect `events`. The interaction and state change should share a trace ID. If older events disappear, check the capacity before increasing it.
+
+Pair with [`@traceora/react`](https://traceora-web.vercel.app/docs/react) for a React provider that owns the emitter.
 
 [Troubleshooting](https://traceora-web.vercel.app/docs/troubleshooting) · [Version guide](https://traceora-web.vercel.app/docs/releases) · [MIT license](https://github.com/zuhaib-dev/traceora/blob/main/LICENSE) © [Zuhaib Rashid](https://zuhaibrashid.com)

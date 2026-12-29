@@ -735,3 +735,31 @@ body:has(.docs-dialog[open]) {
     right: -24px;
   }
 }
+.docs :is(button, summary, .doc-nav a, .doc-versions a) {
+  transition:
+    color 120ms ease,
+    background-color 120ms ease;
+}
+.docs .snippet pre[aria-label^="Terminal"] code {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.docs .doc-versions summary {
+  white-space: nowrap;
+}
+.docs .doc-versions a {
+  min-height: 40px;
+}
+@media (max-width: 400px) {
+  .docs .doc-versions summary {
+    font-size: 10px;
+  }
+  .docs-brand {
+    font-size: 15px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .docs :is(button, summary, .doc-nav a, .doc-versions a) {
+    transition: none;
+  }
+}

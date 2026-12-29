@@ -32,6 +32,18 @@ try {
       .split("\n");
     for (const path of [...Object.values(manifest.bin), "README.md", "LICENSE"])
       assert.ok(names.includes("package/" + path), path);
+    const markdown = execFileSync("tar", ["-xOf", file, "package/README.md"], {
+      cwd,
+      encoding: "utf8",
+    });
+    assert.equal(
+      markdown,
+      readFileSync(
+        join("tools", manifest.name.split("/")[1], "README.md"),
+        "utf8",
+      ),
+    );
+    assert.ok(markdown.startsWith("# " + manifest.name));
     dependencies[manifest.name] = "file:./" + file;
   }
   assert.equal(Object.keys(dependencies).length, 2);

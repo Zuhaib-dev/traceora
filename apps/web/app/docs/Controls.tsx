@@ -14,16 +14,19 @@ import {
   X,
 } from "lucide-react";
 
+import type { Edition } from "./releases";
 export function Versions({
   current,
-  archived,
+  edition,
+  previewLink,
   stableLink,
   archiveLink,
   published,
   archiveVersion,
 }: {
   current: string;
-  archived: boolean;
+  edition: Edition;
+  previewLink: string;
   stableLink: string;
   archiveLink: string;
   published: string;
@@ -67,7 +70,7 @@ export function Versions({
     >
       <summary aria-label={"Select version, v" + current}>
         v{current}
-        {archived ? " archived" : ""}
+        {edition === "archived" ? " archived" : ""}
         <ChevronDown size={13} />
       </summary>
       <div
@@ -77,17 +80,25 @@ export function Versions({
       >
         <Link
           prefetch={false}
-          href={stableLink + anchor}
-          aria-current={!archived ? "page" : undefined}
+          href={stableLink + (edition === "preview" ? "" : anchor)}
+          aria-current={edition === "stable" ? "page" : undefined}
         >
-          v{published} · npm {!archived && <Check size={15} />}
+          v{published} · npm {edition === "stable" && <Check size={15} />}
         </Link>
         <Link
           prefetch={false}
-          href={archiveLink + anchor}
-          aria-current={archived ? "page" : undefined}
+          href={previewLink}
+          aria-current={edition === "preview" ? "page" : undefined}
         >
-          v{archiveVersion} · archived {archived && <Check size={15} />}
+          v1.0 · preview {edition === "preview" && <Check size={15} />}
+        </Link>
+        <Link
+          prefetch={false}
+          href={archiveLink + (edition === "preview" ? "" : anchor)}
+          aria-current={edition === "archived" ? "page" : undefined}
+        >
+          v{archiveVersion} · archived{" "}
+          {edition === "archived" && <Check size={15} />}
         </Link>
       </div>
     </details>
@@ -163,7 +174,7 @@ export function Theme() {
 }
 
 type Result = { href: string; title: string; text: string };
-export function Search({ archived }: { archived: boolean }) {
+export function Search({ edition }: { edition: Edition }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState("");
@@ -193,7 +204,7 @@ export function Search({ archived }: { archived: boolean }) {
     input.current?.focus();
     if (index) return;
     setFailed(false);
-    fetch("/search/" + (archived ? "archived" : "stable"))
+    fetch("/search/" + edition)
       .then((res) => {
         if (!res.ok) throw Error();
         return res.json();
@@ -210,7 +221,7 @@ export function Search({ archived }: { archived: boolean }) {
     };
     window.addEventListener("keydown", shortcut);
     return () => window.removeEventListener("keydown", shortcut);
-  }, [index, archived]);
+  }, [index, edition]);
   useEffect(() => {
     dialog.current
       ?.querySelector("[data-selected=true]")
@@ -247,7 +258,11 @@ export function Search({ archived }: { archived: boolean }) {
               aria-activedescendant={
                 results.length ? "result-" + selected : undefined
               }
-              placeholder="Search guides and APIs"
+              placeholder={
+                edition === "preview"
+                  ? "Search the v1 preview"
+                  : "Search guides and APIs"
+              }
               value={query}
               onChange={(event) => {
                 setQuery(event.target.value);

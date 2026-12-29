@@ -26,8 +26,20 @@ export const packages = [
 }));
 export const site = "https://traceora-web.vercel.app";
 export const repo = "https://github.com/zuhaib-dev/traceora";
-export function url(slug = "", archived = false) {
-  return (
-    "/docs" + (archived ? "/" + archiveVersion : "") + (slug ? "/" + slug : "")
-  );
+export const editions = ["stable", "preview", "archived"] as const;
+export type Edition = (typeof editions)[number];
+export const prefix: Record<Edition, string> = {
+  stable: "",
+  preview: "v1",
+  archived: archiveVersion,
+};
+export const versionLabel: Record<Edition, string> = {
+  stable: published,
+  preview: "1.0 preview",
+  archived: archiveVersion,
+};
+export function url(slug = "", edition: Edition = "stable") {
+  return ["", "docs", prefix[edition], slug]
+    .filter((s, i) => !i || s)
+    .join("/");
 }

@@ -152,3 +152,94 @@ body {
     @apply bg-background text-foreground;
   }
 }
+
+.checkout {
+  border-top: 1px solid var(--border);
+}
+.trace-sample {
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  overflow: hidden;
+  background: var(--card);
+  min-width: 0;
+}
+.trace-sample button {
+  display: grid;
+  grid-template-columns: 50px minmax(158px, 1fr) 1fr 55px;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+  padding: 10px 16px;
+  width: 100%;
+  text-align: left;
+  font:
+    12px ui-monospace,
+    monospace;
+  color: var(--muted-foreground);
+  cursor: pointer;
+  transition: background 120ms ease;
+}
+.trace-sample strong {
+  font: 500 14px system-ui;
+  color: var(--foreground);
+}
+.trace-sample button:nth-child(4) strong {
+  color: #ff9e94;
+}
+.trace-sample button span:last-child {
+  text-align: right;
+}
+.trace-sample .track {
+  height: 1px;
+  background: #38444a;
+  position: relative;
+}
+.trace-sample i {
+  position: absolute;
+  top: -3px;
+  width: 6px;
+  height: 7px;
+  border-radius: 2px;
+  background: currentColor;
+}
+.trace-sample button[aria-pressed="true"] {
+  color: var(--primary);
+  background: #1e3530;
+  box-shadow: inset 3px 0 var(--primary);
+}
+.trace-sample button:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: -3px;
+}
+.trace-sample button:active {
+  background: #254239;
+}
+.trace-sample p {
+  min-height: 104px;
+}
+@media (hover: hover) {
+  .trace-sample button[aria-pressed="false"]:hover {
+    background: #20292d;
+  }
+}
+@media (max-width: 510px) {
+  .trace-sample button {
+    grid-template-columns: 39px 1fr 45px;
+    gap: 8px;
+    padding: 10px;
+  }
+  .trace-sample strong {
+    font-size: 12px;
+  }
+  .trace-sample .track {
+    display: none;
+  }
+  .trace-sample p {
+    min-height: 152px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .trace-sample button {
+    transition: none;
+  }
+}

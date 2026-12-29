@@ -2,9 +2,11 @@
 
 [![@traceora/next on npm](https://img.shields.io/npm/v/@traceora/next?logo=npm&color=cb3837)](https://www.npmjs.com/package/@traceora/next) [![@traceora/next monthly downloads](https://img.shields.io/npm/dm/@traceora/next?label=downloads%2Fmonth&color=007d76)](https://www.npmjs.com/package/@traceora/next) [![MIT license](https://img.shields.io/npm/l/@traceora/next?color=6355b5)](https://github.com/zuhaib-dev/traceora/blob/main/LICENSE)
 
-Connect App Router navigation, Route Handlers and server work using the Node.js runtime.
+Connect an App Router interaction to work in a Node.js Route Handler. Keep the provider in the layout so it survives client navigation.
 
 [Package guide](https://traceora-web.vercel.app/docs/next) · [GitHub](https://github.com/zuhaib-dev/traceora/tree/main/packages/next) · [Report an issue](https://github.com/zuhaib-dev/traceora/issues)
+
+**npm v0.5.2** · [Install](#install-from-npm) · [Wrap the root layout](#wrap-the-root-layout) · [Trace a Route Handler](#trace-a-route-handler) · [Verify setup](#verify-setup)
 
 ## Install from npm
 
@@ -15,8 +17,6 @@ npm install @traceora/next @traceora/react
 ```
 
 ## Usage
-
-These examples work with **v0.5.1** and **v0.5.2**. The v0.5.2 patch updates documentation only.
 
 ### Wrap the root layout
 
@@ -100,5 +100,11 @@ Run the server with NODE_ENV=development. Call /api/users with trace.fetch from 
 Use `withTraceora(handler, { enabled, allowedOrigins })` for explicit server settings. Use a fresh response with writable headers. Keep traced routes private. A standalone Server Action exposes events to its callback on the server.
 
 Use `config={{ persistHistory: false }}` on TraceoraNextProvider to disable saved history. See the [browser options](https://traceora-web.vercel.app/docs/react) and [Prisma and Mongoose setup](https://traceora-web.vercel.app/docs/node). The server entry point also exports both database adapters.
+
+## Verify setup
+
+Trigger the users request from a client component. Check for **Users API** in the trace. If it is missing, verify the Node runtime and that the request reached the handler.
+
+Pair with [`@traceora/node`](https://traceora-web.vercel.app/docs/node) for Prisma and Mongoose examples.
 
 [Troubleshooting](https://traceora-web.vercel.app/docs/troubleshooting) · [Version guide](https://traceora-web.vercel.app/docs/releases) · [MIT license](https://github.com/zuhaib-dev/traceora/blob/main/LICENSE) © [Zuhaib Rashid](https://zuhaibrashid.com)

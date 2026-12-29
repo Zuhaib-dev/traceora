@@ -7,6 +7,6 @@ export default function sitemap(): MetadataRoute.Sitemap {
     "/",
     "/features",
     "/blogs",
-    ...catalog(false).map((topic) => url(topic.slug)),
+    ...catalog().map((topic) => url(topic.slug)),
   ].map((path) => ({ url: site + path }));
 }

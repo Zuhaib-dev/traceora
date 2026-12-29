@@ -19,6 +19,14 @@ We actively patch security vulnerabilities in the following versions:
 
 ---
 
+## Local development and assistant access
+
+Report cross-project trace access, unexpected outbound traffic, unredacted sensitive fields and configuration changes without consent through the private channels below. Preview CLI and MCP issues are in scope. Use synthetic reports and omit credentials, pairing codes and personal identifiers from reproductions.
+
+- Bind development bridges to loopback and trust only the intended app origin. Treat other code on that origin and processes running as your OS user as trusted.
+- Review reports before granting access. Keep secrets out of event IDs. Client settings can apply across workspaces. A cloud assistant may retain returned summaries.
+- For an unexpected live grant, enter `revoke-mcp` in the collector. Use `revoke` to erase the paired session, stop the client and remove its registration. A saved-report reader holds its own copy until stopped. Revocation cannot retrieve previously returned results.
+
 ## Reporting a Vulnerability
 
 **Please do NOT report security vulnerabilities through public GitHub issues,

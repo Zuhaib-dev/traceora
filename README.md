@@ -11,23 +11,15 @@
 <a href="https://traceora-web.vercel.app/docs">Quickstart</a> · <a href="https://traceora-web.vercel.app/docs/installation">Choose your stack</a> · <a href="./examples/react-vite/README.md">Playground</a> · <a href="https://github.com/zuhaib-dev/traceora/issues">Issues</a> · <a href="./CONTRIBUTING.md">Contributing</a>
 </p>
 
-Traceora records a bounded timeline in your app. Pass a trace handle into the work you want to follow, inspect slow or failed requests and export a JSON report for a teammate. No Traceora account or hosted collector is required.
+A customer clicks **Checkout** and the UI shows an error. Open the trace to see the POST, the server work behind it, the HTTP 400 and the state change that followed. Traceora keeps this timeline local to your app.
 
-Since v0.5.1, [DevTools](https://traceora-web.vercel.app/docs/devtools) runs outside the profiled React tree, restores tab history and supports automatic editor detection with the Vite plugin.
+| Start here                                                 | What you’ll use                                                            |
+| ---------------------------------------------------------- | -------------------------------------------------------------------------- |
+| [Add Traceora to a React app](#install-from-npm)           | **npm v0.5.2** · A provider, a trace handle and the in-app panel           |
+| [Reproduce a failed checkout](#try-the-playground-locally) | **Local example** · Vite, React and Express with synthetic data            |
+| [Ask an assistant about a trace](#try-the-v1-preview)      | **v1 preview** · A reviewed report or a live session with read-only access |
 
 ![Traceora DevTools showing a failed checkout, the server error and HTTP 400 in one timeline](./apps/web/public/traceora-devtools.png)
-
-## Try the playground locally
-
-From a repository checkout with Node.js 22 and pnpm 12.6.0, build the packages and start the example API.
-
-```bash
-pnpm install --frozen-lockfile
-pnpm build
-pnpm --filter express-server dev
-```
-
-In another terminal, run `pnpm --filter react-vite dev`. Open Vite’s local URL, open Traceora, then select **Checkout**. The example intentionally returns HTTP 400. Select **Network** and inspect the payment error in the timeline. Navigate to **Order history** and back to try session persistence.
 
 ## Install from npm
 
@@ -84,6 +76,37 @@ export function LoadUsers() {
 ```
 
 Start your app, click **Load users** and open Traceora. Select the click to inspect its request and status update in the same timeline.
+
+## Try the playground locally
+
+From a repository checkout with Node.js 22.13+ and pnpm 12.6.0, build the packages and start the example API.
+
+```bash
+pnpm install --frozen-lockfile
+pnpm build
+pnpm --filter express-server dev
+```
+
+In another terminal, run `pnpm --filter react-vite dev`. Open Vite’s local URL, open Traceora, then select **Checkout**. The example intentionally returns HTTP 400. Select **Network** and inspect the payment error in the timeline. Navigate to **Order history** and back to try session persistence.
+
+## Try the v1 preview
+
+Use a built checkout for these features. The CLI and MCP server are separate development packages. The seven npm packages below remain on v0.5.2.
+
+```sh
+pnpm traceora mcp setup
+```
+
+Choose **codex** and **demo**, review the config path and confirm. Restart Codex and ask in a new conversation:
+
+> Use traceora-demo to call traceora_issues. Which request failed? Show the event IDs and tell me what the trace cannot prove.
+
+The sample records HTTP 400 at `evt_4`. You can check the answer against the [five-event report](./tools/mcp/demo.json). No API server or live permissions are needed for the demo.
+
+- [Pair a live session](./docs/phase-10.5.md) with a temporary grant. A cloud assistant may forward tool results to its provider.
+- [Compare automatic and explicit tracing](./docs/phase-2.md) across a click, fetch and navigation.
+- [Investigate repeated requests](./docs/phase-4.md) or [trace a TanStack Query mutation and store rollback](./docs/phase-7.md).
+- [Evaluate the preview and roll back](./docs/migration.md) without changing your production deployment.
 
 ## Packages
 

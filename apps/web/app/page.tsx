@@ -1,5 +1,5 @@
 import { ArrowRight, GitBranch, Hexagon, X } from "lucide-react";
-import { Navigation, Setup, WatchDemo } from "./HomeControls";
+import { Navigation, Setup, WatchDemo, Checkout } from "./HomeControls";
 import { pageMetadata } from "./metadata";
 import { site, published, repo } from "./docs/releases";
 import { catalog } from "./docs/catalog";
@@ -43,7 +43,7 @@ function Logo() {
 }
 
 export default function Page() {
-  const topics = catalog(false);
+  const topics = catalog();
   const snippet = (slug: string, id: string) =>
     topics
       .find((t) => t.slug === slug)!
@@ -68,7 +68,7 @@ export default function Page() {
       <section className="relative mx-auto max-w-7xl px-5 py-16 lg:px-8 lg:py-28 grid gap-14 lg:gap-10 items-center lg:grid-cols-[1fr_1.18fr]">
         <div className="min-w-0">
           <div className="mb-7 inline-flex items-center gap-2 rounded-full border border-primary/25 bg-primary/8 px-3 py-1.5 text-[10px] sm:text-[11px] font-medium uppercase tracking-[0.1em] text-primary">
-            <span className="size-1.5 animate-pulse rounded-full bg-primary" />
+            <span className="size-1.5 rounded-full bg-primary" />
             Traceora v{published} · React + Node.js
           </div>
           <h1 className="max-w-4xl text-balance text-[clamp(2.3rem,9vw,3.2rem)] font-medium leading-[1.01] tracking-[-0.055em] sm:text-7xl lg:text-[clamp(3rem,4.8vw,4.1rem)]">
@@ -77,8 +77,8 @@ export default function Page() {
             <span className="text-primary">to the database.</span>
           </h1>
           <p className="mt-8 max-w-xl text-pretty text-lg leading-8 text-muted-foreground">
-            Traceora puts slow queries, failed requests and state changes in one
-            local timeline. See which events belong to the same interaction.
+            Inspect the request, database query and state change behind a failed
+            checkout in one local timeline. No Traceora account required.
           </p>
           <div className="mt-10 flex flex-wrap items-center gap-3">
             <a
@@ -99,6 +99,7 @@ export default function Page() {
             <img
               src="/traceora-devtools.png"
               alt="Traceora shows the server error behind a failed checkout in the request waterfall"
+              fetchPriority="high"
               width={810}
               height={524}
               className="w-full rounded-md"
@@ -113,6 +114,7 @@ export default function Page() {
         </figure>
       </section>
 
+      <Checkout />
       <section id="features" className="border-y border-border bg-card/35">
         <div className="mx-auto grid max-w-7xl divide-y divide-border px-5 md:grid-cols-3 md:divide-x md:divide-y-0 lg:px-8">
           <div className="p-8 lg:p-12">
@@ -173,9 +175,7 @@ export default function Page() {
             <span className="size-1.5 rounded-full bg-primary" /> Get started
           </div>
           <h2 className="max-w-md text-4xl tracking-[-0.04em] sm:text-5xl">
-            Capture events.
-            <br />
-            Follow the evidence.
+            Connect your stack.
           </h2>
           <p className="mt-6 max-w-sm leading-7 text-muted-foreground">
             Add the integrations you need. Correlate browser requests with
